@@ -1,0 +1,71 @@
+CADRE • Lire le dossier privé choisi sur la Fire TV
+
+La passerelle donne accès en lecture aux photos des sous-dossiers compris dans le dossier choisi. Les fichiers restent privés dans Drive. Toute personne qui
+obtient l'adresse complète avec sa clé peut cependant consulter et copier
+toutes ces images, y compris celles ajoutées plus tard. Garde le projet et
+la clé pour toi. Aucune connexion au portefeuille n'est nécessaire.
+
+1. Depuis un ordinateur, ouvre https://script.google.com/ avec le compte qui
+   possède le dossier. Crée un nouveau projet. Dans Code.gs, remplace tout
+   le texte par le contenu de Cadre.gs, puis enregistre.
+   Dans Paramètres du projet → Propriétés du script, ajoute DOSSIER_CADRE.
+   Sa valeur est la partie de l’adresse du dossier après /folders/ et avant
+   l’éventuel point d’interrogation. Enregistre. Utilise un dossier dédié
+   avec au moins une image et aucun document confidentiel.
+2. En haut de l'éditeur, choisis initialiserCadre et clique sur Exécuter. Accorde
+   les autorisations après avoir vérifié le code. Google peut demander la
+   lecture de tout Drive et l'accès à un service externe. Le script restreint
+   lui-même les lectures au dossier prévu, avec appels HTTPS vers Google.
+   Sélectionne seulement ton propre projet. Ne donne pas ces droits à une
+   application tierce. N'utilise pas le bouton Déboguer avec des données
+   réelles. Le code n'écrit ni clé ni adresse dans les journaux.
+3. Dans Paramètres du projet (roue dentée), actualise la page si nécessaire.
+   Sous Propriétés du script, repère CLE_CADRE. Sa valeur est une chaîne
+   privée de 64 caractères. Ne la publie pas. Réexécuter initialiserCadre
+   conserve la valeur existante.
+4. Clique sur Déployer puis Nouveau déploiement. Choisis Application Web.
+   Pour « Exécuter en tant que », choisis ton propre compte (« Moi »).
+   Pour l'accès, choisis « Tout le monde » y compris les utilisateurs sans
+   compte Google. Cette option rend le point d'entrée accessible, mais le
+   script contrôle la clé avant de fournir des données. Si cette option est
+   désactivée par ton organisation, cette méthode ne fonctionnera pas.
+   N'ouvre pas le partage du dossier Drive. Clique sur Déployer et copie
+   l'URL de l'application Web qui se termine par /exec.
+5. Dans le champ de connexion de l'application TV, colle en une seule fois
+   l'URL, un signe # et la valeur de CLE_CADRE, sans espace. Format attendu
+   https://script.google.com/macros/s/IDENTIFIANT_DU_DEPLOIEMENT/exec#CLE_CADRE
+   Remplace les deux éléments en majuscules par leurs vraies valeurs.
+   N'envoie jamais cette chaîne dans un message, un générateur de QR code
+   en ligne ou un navigateur public. Le lecteur détache la clé et la transmet
+   dans le corps d'une requête POST HTTPS. Ouvrir simplement le lien dans le
+   navigateur renvoie « Accès refusé ». C'est normal.
+
+Le CSV « Inventaire.csv » à la racine fournit les titres,
+collections et galeries. À défaut le lecteur utilise les noms des fichiers.
+Les vidéos, PDF, CSV et raccourcis ne sont jamais servis au lecteur. Les
+images qui dépassent 4 000 000 octets ou 12 millions de pixels passent par un
+aperçu Google, parfois fixe ou de faible définition. Si Google ne fournit
+aucune vignette, une telle image peut être indisponible. Les GIF de petite
+taille conservent leur animation lorsqu'on demande l'original. Les limites
+et quotas d'Apps Script et de Drive s'appliquent. Si le premier chargement
+est lent ou les vignettes trop petites, tu peux activer Google Drive API
+dans le projet Google Cloud associé au script. Le lecteur fonctionne aussi
+avec le service DriveApp intégré, sans garantie de résolution des aperçus.
+
+Pour retirer immédiatement l'accès aux prochaines requêtes, supprime
+CLE_CADRE dans les propriétés du script et enregistre. Réexécute ensuite
+initialiserCadre pour générer une autre clé si besoin. Pour arrêter complètement
+la passerelle, archive aussi le déploiement. Les copies et images déjà en
+cache restent à effacer sur la TV. Après modification du code, redéploie
+une nouvelle version dans « Gérer les déploiements ».
+
+Inventaire facultatif
+Enregistre Inventaire.csv en UTF-8 avec le séparateur point-virgule.
+Les cinq premières colonnes sont requises pour reconnaître le fichier.
+
+Lien Drive;Titre;Collection;Réseau;Galerie;Artiste;Année;Token;Contrat;On-chain;Largeur;Hauteur
+
+Utilise un lien de fichier de la forme https://drive.google.com/file/d/ID/view
+sans ouvrir le partage. Indique « oui » dans On-chain pour inclure une œuvre
+dans ce filtre. Les dimensions sont en pixels. Sépare plusieurs galeries
+avec une barre oblique entourée d’espaces.

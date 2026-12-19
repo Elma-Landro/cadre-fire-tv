@@ -1,0 +1,12 @@
+build/
+*.pem
+*.jks
+*.apk
+*.keystore
+*.p12
+*.key
+*.zip
+.env*
+assets/art/
+*.csv
+__pycache__/
