@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102522">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Cadre · Télécommande</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="phone.css">
+  <script defer src="phone.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand"><i aria-hidden="true"></i>Cadre</div>
+    <span id="status" role="status">Connexion…</span>
+    <button id="refresh" aria-label="Actualiser la collection"></button>
+  </header>
+  <noscript>Active JavaScript pour piloter ton cadre.</noscript>
+  <main>
+    <aside id="offline" hidden>
+      <h2 id="problem"></h2>
+      <p>Vérifie que le téléphone et le cadre sont sur le même Wi-Fi. Si la session est terminée, ouvre le menu de Cadre sur la TV et scanne à nouveau le QR code.</p>
+      <button id="retry" class="primary">Réessayer</button>
+    </aside>
+    <div id="loading" class="message">Ouverture de la collection…</div>
+    <div id="app" hidden>
+      <section id="now" aria-label="À l’écran"></section>
+      <section id="collection" hidden>
+        <div class="heading"><h1 id="galleryTitle">Collection</h1><span id="count"></span></div>
+        <div class="filters">
+          <label class="search"><span id="lens"></span><input id="query" type="search" placeholder="Titre, artiste ou collection" aria-label="Rechercher une œuvre" autocomplete="off"></label>
+          <div class="chips">
+            <button type="button" id="favorites" aria-pressed="false">Favoris</button>
+            <select id="chain" aria-label="Réseau"></select>
+            <select id="group" aria-label="Collection"></select>
+          </div>
+        </div>
+        <p id="help"></p>
+        <div id="grid"></div>
+        <button id="more" class="wide" hidden>Voir la suite</button>
+      </section>
+      <section id="exhibitions" hidden></section>
+      <section id="screen" hidden></section>
+    </div>
+  </main>
+  <div id="toast" role="status" hidden></div>
+  <div id="dock" hidden>
+    <nav aria-label="Navigation">
+      <button data-tab="collection">Collection</button>
+      <button data-tab="exhibitions">Expositions</button>
+      <button data-tab="screen">Écran</button>
+    </nav>
+    <button id="done" class="primary wide" hidden></button>
+  </div>
+</body>
+</html>

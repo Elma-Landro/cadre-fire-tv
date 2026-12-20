@@ -4,15 +4,30 @@ Un écran, une œuvre à la fois. Cadre Libre transforme un écran HDMI relié �
 
 **English** · An empty, self-hosted digital art viewer for Fire TV running Fire OS. Use your own Google Drive folder, Counterparty via TokenScan, or Alchemy via Apps Script. No bundled collection or wallet credentials.
 
-## Téléchargement · 1.6
+## Téléchargement · 1.7
 
-[APK Fire OS signé](https://github.com/Elma-Landro/cadre-fire-tv/raw/refs/heads/main/downloads/Cadre-Libre_1.6.apk) · [Somme SHA-256](downloads/SHA256SUMS) · [Sources correspondantes](./)
+[APK Fire OS signé](https://github.com/Elma-Landro/cadre-fire-tv/raw/refs/heads/main/downloads/Cadre-Libre_1.7.apk) · [Somme SHA-256](downloads/SHA256SUMS) · [Sources correspondantes](./)
 
-**Depuis la 1.3 ou la 1.5** · La 1.6 a son propre identifiant et une nouvelle signature. Conserve la version précédente tant que tu testes la nouvelle. Renseigne à nouveau ta liaison Drive. Chaque installation conserve ses propres réglages et ses favoris. Empreinte SHA-256 du certificat 1.6 `19238bbe55e29148aff8a10a7e692a955f0da50d62e34d2f1eade07f7988c79a`.
+**Depuis la 1.6** · Installe la 1.7 par-dessus la 1.6 officielle. Elles partagent le même identifiant et le même certificat. Inutile de désinstaller ou de modifier le script Drive.
+
+**Depuis la 1.3 ou la 1.5** · L’identifiant et la signature ont changé à partir de la 1.6. Conserve la version précédente tant que tu testes la nouvelle. Renseigne à nouveau ta liaison Drive. Chaque installation conserve ses propres réglages et ses favoris. Empreinte SHA-256 du certificat 1.6 et 1.7 `19238bbe55e29148aff8a10a7e692a955f0da50d62e34d2f1eade07f7988c79a`.
 
 **Compatibilité** · APK Android pour Fire OS, minimum API 25 à titre expérimental. Le fonctionnement sur Fire OS 6 dépend aussi du moteur WebView et reste à vérifier sur appareil. Les appareils sous Vega OS ne peuvent pas installer cet APK.
 
-## Nouveautés de la 1.6
+## Piloter le cadre depuis son téléphone
+
+1. Choisis au moins une source sur la TV. Connecte le téléphone au même réseau local privé que la Fire TV.
+2. Sur la télécommande, ouvre **☰ → Téléphone → Activer sur ce Wi-Fi**. Scanne le QR code avec l’appareil photo. La télécommande s’ouvre dans le navigateur, sans autre application. **OK** ou **Retour** masque le code sans couper la session.
+3. Dans **Collection**, recherche un titre, filtre par réseau ou collection, puis touche une œuvre pour la maintenir à l’écran. Le cœur modifie les favoris sur la TV. Les œuvres masquées sur le cadre sont exclues de la liste à son chargement. Utilise le bouton d’actualisation après une modification sur la TV.
+4. Dans **Expositions**, donne un nom et une durée à une sélection. Choisis jusqu’à 100 œuvres, ajuste leur ordre, enregistre et lance la lecture. Jusqu’à 50 expositions sont conservées sur la TV. Tu peux aussi les relancer dans **☰ → Exposition** après avoir déconnecté le téléphone.
+5. Dans **Écran**, règle indépendamment la rotation de l’œuvre et celle de l’affichage. Tu peux aussi avancer, revenir, suspendre, afficher le cartel et régler le son des médias compatibles.
+6. Sur la TV, **☰ → Téléphone → Déconnecter le téléphone** coupe tous les accès. Le passage de l’application en arrière-plan ou 30 minutes sans commande ni actualisation du catalogue met aussi fin à la session. La lecture autonome reste possible.
+
+**Réserve ce mode à un réseau privé de confiance.** La liaison utilise HTTP local sans chiffrement. Garde le QR code confidentiel. Le réseau doit autoriser les échanges directs entre appareils sur une plage IPv4 privée. Un réseau invité isolé ou un VPN peut empêcher la connexion. Voir [Confidentialité](PRIVACY.md).
+
+Les vignettes du téléphone sont créées au fil du défilement à partir des fichiers embarqués et du cache de la TV. Une œuvre en ligne peut n’avoir qu’un titre et un fond coloré tant que le cadre ne l’a pas chargée. La sélectionner lance le chargement sur la TV. Les commandes et les expositions ne requièrent aucun nouveau compte.
+
+## Fonctions de la 1.6
 
 - En cas d’échec, le cadre conserve la dernière image disponible ou affiche une image de secours si la compilation en inclut. Il réessaie après 5, 10, 20, 40 puis 60 secondes et lors du retour du réseau. Une pause choisie reste active.
 - Retour ferme un niveau à la fois. Pour quitter, appuie deux fois à moins de 1,7 seconde d’intervalle depuis la vue principale. Les flèches ne masquent plus de pièce. La lecture aléatoire redistribue les œuvres à chaque boucle.
@@ -66,7 +81,7 @@ Les vidéos locales MP4 et WebM tournent en boucle selon les codecs de l’appar
 
 ## Construire un APK
 
-Sous Linux, installe Python 3.10+, OpenSSL et les polices DejaVu Sans. À la racine du dépôt, dans un environnement virtuel Python actif, lance
+Sous Linux, installe le JDK 17, le SDK Android, Python 3.10+, OpenSSL et les polices DejaVu Sans. Suis [le guide de compilation](BUILD.md) pour définir ANDROID_HOME. À la racine du dépôt, dans un environnement virtuel Python actif, lance
 
 ```sh
 python3 -m pip install 'Pillow>=10.1' 'cryptography>=42'
@@ -75,7 +90,7 @@ python3 -m pip install 'Pillow>=10.1' 'cryptography>=42'
 
 Le script fabrique et vérifie `build/Cadre-Libre.apk` (Fire OS, API minimale 25, cible 28). Il crée une clé privée dans `~/.local/share/cadre-fire-tv/signing.pem` à la première compilation. Conserve-la hors du dépôt avec une sauvegarde protégée pour tes mises à jour. La variable CADRE_SIGNING_KEY permet de choisir son chemin. Change l’identifiant d’application dans les outils pour distribuer une variante indépendante.
 
-Le générateur DEX est dans `tools/dex.py`. Le fichier Java est sa référence de lecture. Les contrôles de construction couvrent le DEX, les touches, les ressources et les signatures APK v1 et v2. Pour tester l’interface, ouvre `assets/index.html` dans un profil de navigateur vierge, puis exécute `tests/smoke.js` dans sa console. Ce test simule la passerelle, remplace temporairement les dialogues et déconnecte le profil de test. L’onglet affiche SUCCESS en cas de réussite. Vérifie aussi le comportement sur ton appareil avant diffusion. Aucune certification Amazon. Vega OS requiert un portage.
+Le SDK Android compile `tools/MainActivity.java` et `tools/LanServer.java` avec javac et D8. Le script Python assemble et signe le paquet, puis apksigner vérifie le résultat. Pour tester l’interface, ouvre `assets/index.html` dans un profil de navigateur vierge, puis exécute `tests/smoke.js` dans sa console. Ce test simule la passerelle, remplace temporairement les dialogues et déconnecte le profil de test. L’onglet affiche SUCCESS en cas de réussite. Vérifie aussi le comportement sur ton appareil avant diffusion. Aucune certification Amazon. Vega OS requiert un portage.
 
 ## Catalogue personnel facultatif
 
@@ -93,9 +108,10 @@ python -m playwright install chromium
 node tests/network.js
 node tests/relay.js
 python tests/check.py
+python tests/mobile.py
 ```
 
-La branche expérimentale `android-sdk` permet de tester une compilation Java avec les outils Android officiels. Les APK stables 1.6 utilisent encore le générateur DEX Python.
+Les tests simulent les échanges entre le téléphone et le cadre. Le [test du serveur local](BUILD.md) vérifie séparément le protocole HTTP. Vérifie sur une Fire TV la lecture du QR code, la connexion au Wi-Fi, la mise en arrière-plan et le retour depuis une autre application.
 
 ## Licence et confidentialité
 

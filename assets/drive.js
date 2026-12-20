@@ -27,6 +27,9 @@ window.CadreDrive=(function(){
    }catch(_){resolve(null)}
   });
  }
+ function peek(item){return transaction('readonly',(s,ok)=>{
+  const r=s.get(item.id);r.onsuccess=()=>{const hit=r.result;if(hit&&hit.version===item.version)ok(hit)}
+ })}
  function cached(item){return transaction('readwrite',(s,ok)=>{
   const r=s.get(item.id); r.onsuccess=()=>{let x=r.result;if(x&&x.version===item.version){ok(x);x.time=Date.now();s.put(x)}}
  })}
@@ -112,6 +115,6 @@ window.CadreDrive=(function(){
   try{return await p}finally{inflight.delete(id)}
  }
  function unlink(){saved=null;set('alchemy',null);set('drive',null);set('index',null);return clear()}
- return {list,picture,clear,unlink,parse,get,set,cached,put,epoch:()=>epoch,
+ return {list,picture,clear,unlink,parse,get,set,cached,peek,put,epoch:()=>epoch,
   alchemy:(network,cursor)=>send(saved,{op:'alchemy',network,cursor},65000),linked:()=>!!saved,items:()=>saved?valid(get('index',[])):[]}
 })();

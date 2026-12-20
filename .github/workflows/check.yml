@@ -5,11 +5,15 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -19,9 +23,24 @@ jobs:
       - run: |
           python -m pip install 'Pillow>=10.1' 'cryptography>=42' playwright
           python -m playwright install --with-deps chromium
-      - run: |
+      - name: Test the LAN server without a network connection
+        run: |
+          mkdir -p "$RUNNER_TEMP/lan-test"
+          javac --release 8 -encoding UTF-8 -d "$RUNNER_TEMP/lan-test" tools/LanServer.java tests/LanServerTest.java
+          java -cp "$RUNNER_TEMP/lan-test" io.github.elmalandro.cadre.libre.v16.LanServerTest
+      - name: Test the web viewer and gateway
+        run: |
           node tests/network.js
           node tests/relay.js
           python tests/check.py
+          python tests/mobile.py
+      - name: Compile with the installed Android SDK and verify the test APK
+        run: |
+          export CADRE_SIGNING_KEY="$RUNNER_TEMP/cadre-ci.pem"
           bash build.sh
+      - name: Verify the published APK and download checksums
+        run: |
+          version="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' |
+            sed -nE '/^[0-9]+\.[0-9]+\.[0-9]+$/p' | sort -V | tail -1)"
+          "$ANDROID_HOME/build-tools/$version/apksigner" verify --verbose --print-certs downloads/Cadre-Libre_1.7.apk
           (cd downloads && sha256sum -c SHA256SUMS)
