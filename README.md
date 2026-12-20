@@ -4,11 +4,21 @@ Un écran, une œuvre à la fois. Cadre Libre transforme un écran HDMI relié �
 
 **English** · An empty, self-hosted digital art viewer for Fire TV running Fire OS. Use your own Google Drive folder, Counterparty via TokenScan, or Alchemy via Apps Script. No bundled collection or wallet credentials.
 
-## Téléchargement · 1.5
+## Téléchargement · 1.6
 
-[APK Fire OS signé](https://github.com/Elma-Landro/cadre-fire-tv/raw/refs/heads/main/downloads/Cadre-Libre_1.5.apk) · [Somme SHA-256](downloads/SHA256SUMS) · [Sources correspondantes](./)
+[APK Fire OS signé](https://github.com/Elma-Landro/cadre-fire-tv/raw/refs/heads/main/downloads/Cadre-Libre_1.6.apk) · [Somme SHA-256](downloads/SHA256SUMS) · [Sources correspondantes](./)
 
-**Installation depuis la 1.3** · La 1.5 utilise une nouvelle signature et un identifiant distinct. Les deux versions peuvent coexister. Renseigne à nouveau ta liaison dans la 1.5. Les favoris et réglages de la 1.3 restent dans celle-ci. Le certificat de signature de la 1.5 a pour empreinte SHA-256 `24784849d39cfc9ce416bba636214fb97ebe98cb0e9fe20dda237361cd25c318`.
+**Depuis la 1.3 ou la 1.5** · La 1.6 a son propre identifiant et une nouvelle signature. Conserve la version précédente tant que tu testes la nouvelle. Renseigne à nouveau ta liaison Drive. Chaque installation conserve ses propres réglages et ses favoris. Empreinte SHA-256 du certificat 1.6 `19238bbe55e29148aff8a10a7e692a955f0da50d62e34d2f1eade07f7988c79a`.
+
+**Compatibilité** · APK Android pour Fire OS, minimum API 25 à titre expérimental. Le fonctionnement sur Fire OS 6 dépend aussi du moteur WebView et reste à vérifier sur appareil. Les appareils sous Vega OS ne peuvent pas installer cet APK.
+
+## Nouveautés de la 1.6
+
+- En cas d’échec, le cadre conserve la dernière image disponible ou affiche une image de secours si la compilation en inclut. Il réessaie après 5, 10, 20, 40 puis 60 secondes et lors du retour du réseau. Une pause choisie reste active.
+- Retour ferme un niveau à la fois. Pour quitter, appuie deux fois à moins de 1,7 seconde d’intervalle depuis la vue principale. Les flèches ne masquent plus de pièce. La lecture aléatoire redistribue les œuvres à chaque boucle.
+- Source → Actualisation Drive propose une actualisation toutes les 15 minutes ou un mode manuel. La lecture initiale reste automatique. Les inventaires de portefeuille restent manuels.
+- Source → Diagnostic affiche les lectures, les échecs et, si la WebView l’expose, une estimation de la mémoire JavaScript. Ces données restent en mémoire sur la TV.
+- Pour améliorer les aperçus et signaler les HEIC ignorés, remplace le script par Cadre.gs, ajoute Drive API dans Services, redéploie et vide le cache. Les originaux matriciels acceptés peuvent atteindre 13 millions de pixels et 4 000 000 octets.
 
 ## Choisis ta source
 
@@ -63,7 +73,7 @@ python3 -m pip install 'Pillow>=10.1' 'cryptography>=42'
 ./build.sh
 ```
 
-Le script fabrique et vérifie `build/Cadre-Libre.apk` (Fire OS, API minimale 26, cible 28). Il crée une clé privée dans `~/.local/share/cadre-fire-tv/signing.pem` à la première compilation. Conserve-la hors du dépôt avec une sauvegarde protégée pour tes mises à jour. La variable CADRE_SIGNING_KEY permet de choisir son chemin. Change l’identifiant d’application dans les outils pour distribuer une variante indépendante.
+Le script fabrique et vérifie `build/Cadre-Libre.apk` (Fire OS, API minimale 25, cible 28). Il crée une clé privée dans `~/.local/share/cadre-fire-tv/signing.pem` à la première compilation. Conserve-la hors du dépôt avec une sauvegarde protégée pour tes mises à jour. La variable CADRE_SIGNING_KEY permet de choisir son chemin. Change l’identifiant d’application dans les outils pour distribuer une variante indépendante.
 
 Le générateur DEX est dans `tools/dex.py`. Le fichier Java est sa référence de lecture. Les contrôles de construction couvrent le DEX, les touches, les ressources et les signatures APK v1 et v2. Pour tester l’interface, ouvre `assets/index.html` dans un profil de navigateur vierge, puis exécute `tests/smoke.js` dans sa console. Ce test simule la passerelle, remplace temporairement les dialogues et déconnecte le profil de test. L’onglet affiche SUCCESS en cas de réussite. Vérifie aussi le comportement sur ton appareil avant diffusion. Aucune certification Amazon. Vega OS requiert un portage.
 
@@ -72,6 +82,20 @@ Le générateur DEX est dans `tools/dex.py`. Le fichier Java est sa référence 
 Conserve les deux variables de `assets/catalog.js`. Pour compiler tes propres références, complète `window.CadreList.bitcoin` ou `window.CadreList.evm` avec des objets contenant `id`, `title`, `chain`, `collection`, `galleries` (tableau) et `url` ou `meta` sur un hôte autorisé. Pour une image incluse en contrat, indique `rpc: true`, `standard` (ERC-721 ou ERC-1155), `contract` (adresse en minuscules) et `arg` (identifiant en 64 chiffres hexadécimaux sans préfixe). Cette option appelle PublicNode en lecture seule. La sélection apparaît dans Source → Catalogue en ligne. Garde tes modifications privées.
 
 Pour tester les échanges simulés, lance `node tests/network.js` et `node tests/relay.js` sous Node 20 ou plus récent. Injecte `tests/wallet.js` sur une page de test vierge comme pour le test de démarrage.
+
+## Tests reproductibles
+
+Dans un environnement virtuel avec Node 20 ou plus récent, lance les commandes suivantes à la racine. Le navigateur utilise un profil neuf et les réponses réseau sont simulées.
+
+```sh
+python -m pip install playwright
+python -m playwright install chromium
+node tests/network.js
+node tests/relay.js
+python tests/check.py
+```
+
+La branche expérimentale `android-sdk` permet de tester une compilation Java avec les outils Android officiels. Les APK stables 1.6 utilisent encore le générateur DEX Python.
 
 ## Licence et confidentialité
 

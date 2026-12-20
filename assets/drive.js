@@ -56,7 +56,7 @@ window.CadreDrive=(function(){
     catch(_){return reject(new Error('Réponse Google invalide. Vérifie le déploiement.'))}
     if(x&&!x.ok&&fields.op==='alchemy'){
      const tip=x.error==='ALCHEMY_RATE'?'Quota Alchemy atteint. Réessaie plus tard.':
-      x.error==='ALCHEMY_CONFIG'?'Vérifie la clé et l’adresse dans le script.':'Vérifie le déploiement du script 1.5.';
+      x.error==='ALCHEMY_CONFIG'?'Vérifie la clé et l’adresse dans le script.':'Vérifie le déploiement du script 1.6.';
      return reject(new Error(tip))
     }
     if(!x||!x.ok)return reject(new Error(x&&x.error==='Accès refusé.'?'Clé refusée. Vérifie la liaison.':'Fichier ou dossier indisponible.'));
@@ -81,7 +81,11 @@ window.CadreDrive=(function(){
  }
  async function list(value){
   const a=value?parse(value):saved,gen=epoch;if(!a)throw Error('Colle le lien complet se terminant par # et la clé.');
-  const out=valid((await send(a,{op:'list'},150000)).items);
+  const packet=await send(a,{op:'list'},150000);
+  if(!Array.isArray(packet.items))throw Error('Inventaire Drive incomplet.');
+  const out=valid(packet.items), skipped=Number(packet.heic)||0;
+  if(!out.length&&skipped)throw Error(skipped+' HEIC/HEIF ignorés. Exporte en JPEG.');
+  out.heic=skipped;
   if(!out.length&&value)throw Error('Aucune image disponible dans ce dossier.');
   if(epoch!==gen)throw Error('Liaison annulée.');
   if(value){await clear();set('alchemy',null);saved=a;set('drive',a.url+'#'+a.key)}
@@ -95,12 +99,12 @@ window.CadreDrive=(function(){
   for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);
   // SVGs are loaded only as isolated image resources. No HTML injection or interactive frames.
   const blob=new Blob([u],{type:packet.mime});
-  const data={id:item.id,blob:blob,version:item.version,time:Date.now(),bytes:b.length,preview:!!packet.preview};
+  const data={id:item.id,blob:blob,version:item.version,time:Date.now(),bytes:b.length,quality:16,preview:!!packet.preview};
   put(data,gen).catch(()=>{});return data
  }
  async function picture(item,preview){
   const g=epoch;
-  if(!preview){const hit=await cached(item);if(hit)return hit}
+  if(!preview){const hit=await cached(item);if(hit&&(!hit.preview||hit.quality===16))return hit}
   if(!saved||g!==epoch)throw Error('Drive déconnecté');
   const id=item.id+':'+!!preview;
   if(inflight.has(id))return inflight.get(id);

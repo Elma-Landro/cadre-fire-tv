@@ -11,7 +11,7 @@ const CLE_ = /^[0-9a-f]{64}$/;
 const IMAGE_ = /^image\/(?:jpeg|png|gif|webp|svg\+xml)$/;
 const DOSSIER_ = 'application/vnd.google-apps.folder';
 const MAX_OCTETS_ = 4000000;
-const MAX_PIXELS_ = 12000000;
+const MAX_PIXELS_ = 13000000;
 
 function initialiserCadre() {
   racine_();
@@ -58,7 +58,10 @@ function doPost(e) {
     const req = JSON.parse(post.contents);
     if (!req || !autorise_(req.key)) return refus_();
     if (req.op === 'alchemy') return json_(pageAlchemy_(req));
-    if (req.op === 'list') return json_({ok:true, items:liste_()});
+    if (req.op === 'list') {
+      const report={heic:0}, items=liste_(report);
+      return json_(report.heic ? {ok:true,items,heic:report.heic} : {ok:true,items});
+    }
     if (req.op === 'image' && typeof req.id === 'string' && ID_.test(req.id) &&
         typeof req.preview === 'boolean') return json_(image_(req.id,req.preview));
     return json_({ok:false,error:'Requête invalide.'});
@@ -111,7 +114,10 @@ function cartels_(racine) {
   return index;
 }
 
-function liste_() {
+function heif_(mime,name) {
+  return /^image\/hei[cf](-sequence)?$/i.test(mime) || /\.hei[cf]$/i.test(name);
+}
+function liste_(report) {
   const racine=racine_(), index=cartels_(racine);
   const items=[], vus=new Set(), pile=[{id:RACINE_,nom:'',chaine:''}];
   let api=true;
@@ -128,6 +134,7 @@ function liste_() {
         pile.push({id:f.id,nom:texte_(f.name),chaine:d.chaine || texte_(f.name)});
         return;
       }
+      if (heif_(f.mimeType,f.name)) {if(report)report.heic++;return;}
       if (!IMAGE_.test(f.mimeType) || !(Number(f.size)>0)) return;
       vus.add(f.id);
       const c=index.get(f.id) || {};
@@ -172,7 +179,7 @@ function enfantsDrive_(id) {
   }
   while (fichiers.hasNext()) {
     const f=fichiers.next(), mime=f.getMimeType();
-    if (IMAGE_.test(mime) && !f.isTrashed()) lignes.push({id:f.getId(),name:f.getName(),
+    if ((IMAGE_.test(mime)||heif_(mime,f.getName())) && !f.isTrashed()) lignes.push({id:f.getId(),name:f.getName(),
       parents:[id],mimeType:mime,size:f.getSize(),modifiedTime:f.getLastUpdated().toISOString()});
   }
   return lignes;

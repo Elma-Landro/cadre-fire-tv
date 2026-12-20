@@ -68,8 +68,8 @@ methods=[(types[c],strings[s],protos[t])for c,t,s in table(5,'HHI')]
 ordered(fields)
 ordered(methods)
 classes=table(6,'8I')
-main='Lio/github/elmalandro/cadre/libre/MainActivity;'
-client='Lio/github/elmalandro/cadre/libre/LocalClient;'
+main='Lio/github/elmalandro/cadre/libre/v16/MainActivity;'
+client='Lio/github/elmalandro/cadre/libre/v16/LocalClient;'
 webclient='Landroid/webkit/WebViewClient;'
 response='Landroid/webkit/WebResourceResponse;'
 am='Landroid/content/res/AssetManager;'
@@ -131,7 +131,7 @@ def compatible(x,t):
         if ty not in parentOf:return False
         ty=parentOf[ty]
     return True
-def run(name,key=0,action=0,repeat=0,delta=0,owner=main,url=''):
+def run(name,key=0,action=0,repeat=0,delta=0,owner=main,url='',armed=False):
     off,proto=definitions[owner,name]
     n,ins,outs,tr,debug,size=values('4H2I',off)
     assert ins==len(proto) and n>=ins and not tr and not debug
@@ -202,6 +202,7 @@ def run(name,key=0,action=0,repeat=0,delta=0,owner=main,url=''):
             assert (op==0x71)==(f in ('elapsedRealtime','valueOf'))
             result=None if p[0]=='V' else (p[0],)
             if f=='elapsedRealtime':result=('J',100000)
+            if f=='getTitle':result='CadreExit' if armed else 'Cadre'
             if f=='startsWith':result=int(xs[0].startswith(xs[1]))
             if f=='substring':result=xs[0][xs[1]:]
             if f=='matches':result=int(re.fullmatch(xs[1],xs[0]) is not None)
@@ -230,7 +231,8 @@ for k in [19,20,21,22,23,66,82,85,87,88,89,90,126,127]:
         assert js==([] if a or r else ['window.fireKey && window.fireKey('+str(k)+')'])
 assert run('dispatchKeyEvent',key=4)[0][-1][0]=='dispatchKeyEvent'
 for delta in [0,1,1699,1700,1701,100000]:
-    calls,_,attrs=run('onBackPressed',delta=delta)
+    assert run('onBackPressed',delta=delta)[0][-1][0]=='evaluateJavascript'
+    calls,_,attrs=run('onBackPressed',delta=delta,armed=True)
     assert calls[-1][0]==('finish' if delta<1700 else 'evaluateJavascript'),(delta,calls)
     if delta>=1700:assert attrs['lastBack']==('J',100000)
 print('Cadre DEX subset OK. Includes key, release, repeat and double-back simulations.')

@@ -1,6 +1,6 @@
 // Java reference equivalent of the two small Android classes in dex.py.
 // Authoritative build from the Python emitter enumerates the packaged files.
-package io.github.elmalandro.cadre.libre;
+package io.github.elmalandro.cadre.libre.v16;
 import android.app.Activity;
 import android.content.res.AssetManager;
 import android.os.*;
@@ -46,7 +46,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onBackPressed() {
         long t = SystemClock.elapsedRealtime();
-        if(t-lastBack < 1700) {finish();return;}
+        if(t-lastBack < 1700 && "CadreExit".equals(screen.getTitle())) {finish();return;}
         lastBack=t;
         screen.evaluateJavascript("window.fireKey && window.fireKey(4)",null);
     }

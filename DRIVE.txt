@@ -44,14 +44,16 @@ la clé pour toi. Aucune connexion au portefeuille n'est nécessaire.
 Le CSV « Inventaire.csv » à la racine fournit les titres,
 collections et galeries. À défaut le lecteur utilise les noms des fichiers.
 Les vidéos, PDF, CSV et raccourcis ne sont jamais servis au lecteur. Les
-images qui dépassent 4 000 000 octets ou 12 millions de pixels passent par un
+images qui dépassent 4 000 000 octets ou 13 millions de pixels passent par un
 aperçu Google, parfois fixe ou de faible définition. Si Google ne fournit
 aucune vignette, une telle image peut être indisponible. Les GIF de petite
 taille conservent leur animation lorsqu'on demande l'original. Les limites
-et quotas d'Apps Script et de Drive s'appliquent. Si le premier chargement
-est lent ou les vignettes trop petites, tu peux activer Google Drive API
-dans le projet Google Cloud associé au script. Le lecteur fonctionne aussi
-avec le service DriveApp intégré, sans garantie de résolution des aperçus.
+et quotas d'Apps Script et de Drive s'appliquent. Pour améliorer les aperçus, ouvre Apps Script puis Services → + → Drive API → Ajouter.
+Avec le projet Cloud par défaut, cette étape active l’API. Avec un projet Cloud
+standard, active aussi Google Drive API dans ce projet. Redéploie la nouvelle
+version, puis sélectionne Source → Vider le cache sur la TV. La passerelle
+1.6 signale aussi les fichiers HEIC et HEIF ignorés. Exporte-les en JPEG.
+Guide Google https://developers.google.com/apps-script/guides/services/advanced
 
 Pour retirer immédiatement l'accès aux prochaines requêtes, supprime
 CLE_CADRE dans les propriétés du script et enregistre. Réexécute ensuite

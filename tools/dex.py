@@ -12,7 +12,7 @@ def pad(n): return (-n)%4
 def uleb(i):
  assert 0<=i<=0xffffffff
  return bytes([(i&127)|128])+uleb(i>>7) if i>=128 else bytes([i])
-C='Lio/github/elmalandro/cadre/libre/MainActivity;'
+C='Lio/github/elmalandro/cadre/libre/v16/MainActivity;'
 A='Landroid/app/Activity;'
 V='Landroid/view/View;'
 W='Landroid/webkit/WebView;'
@@ -25,7 +25,7 @@ B='Landroid/os/Bundle;'
 WC='Landroid/webkit/ValueCallback;'
 CTX='Landroid/content/Context;'
 WI='Landroid/view/Window;'
-L='Lio/github/elmalandro/cadre/libre/LocalClient;'
+L='Lio/github/elmalandro/cadre/libre/v16/LocalClient;'
 WEB='Landroid/webkit/WebViewClient;'
 AM='Landroid/content/res/AssetManager;'
 RES='Landroid/webkit/WebResourceResponse;'
@@ -130,7 +130,15 @@ x.field(0x53,2,6,1)
 x.op(0x029c,0x0200)  # sub-long v2, v0, v2
 x.op(0x0416,1700) # const-wide/16 v4
 x.op(0x0431,0x0402) # cmp-long v4, v2, v4
-x.branch(0x3a,4,'exit')
+# Only a Back on an unobstructed player arms the exit title.
+x.branch(0x3b,4,'route')
+x.field(0x54,2,6,0)
+x.virtual([2],W,'getTitle',ST);x.op(0x020c)
+x.branch(0x38,2,'route')
+x.text(3,'CadreExit')
+x.virtual([2,3],ST,'matches','Z',ST);x.op(0x040a)
+x.branch(0x39,4,'exit')
+x.label('route')
 x.field(0x5a,0,6,1);evaluate(x,6,'window.fireKey && window.fireKey(4)');x.end()
 x.label('exit');x.virtual([6],A,'finish');x.end()
 for n in ['onPause','onResume']:

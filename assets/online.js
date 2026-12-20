@@ -10,7 +10,7 @@ window.CadreNet=(function(){
   if(x.chain==='Bitcoin')byAsset.set(x.title,x);else if(x.contract&&x.token)byToken.set(key(x),x)
  }
  for(const x of btc.concat(evm)){
-  x.net=true;x.version='1.5';
+  x.net=true;x.version='1.6';
   if(x.asset)byAsset.set(x.asset,x);else byToken.set(key(x),x)
  }
  function safe(value){
@@ -149,7 +149,7 @@ window.CadreNet=(function(){
  }
  async function image(item){
   if(active.has(item.id))return active.get(item.id).promise;
-  const gen=G.epoch(),ref={id:'net:'+item.id,version:item.version||'1.5'},job={};
+  const gen=G.epoch(),ref={id:'net:'+item.id,version:item.version||'1.6'},job={};
   active.set(item.id,job);
   job.promise=(async()=>{
    try{
@@ -169,7 +169,7 @@ window.CadreNet=(function(){
  const validAsset=a=>typeof a==='string'&&/^[A-Z][A-Z0-9]{2,30}$/.test(a);
  function resolveAsset(asset){
   if(!validAsset(asset))return null;
-  return byAsset.get(asset)||{id:'xcp-'+asset,asset,title:asset,chain:'Bitcoin',standard:'Counterparty',collection:'Autres actifs',galleries:[],net:true,version:'1.5',url:'https://cdn.xcp.io/img/full/'+asset}
+  return byAsset.get(asset)||{id:'xcp-'+asset,asset,title:asset,chain:'Bitcoin',standard:'Counterparty',collection:'Autres actifs',galleries:[],net:true,version:'1.6',url:'https://cdn.xcp.io/img/full/'+asset}
  }
  async function tokenScan(address,status){
   if(!/^(?:[13][1-9A-HJ-NP-Za-km-z]{25,34}|bc1[a-z0-9]{11,87})$/.test(address))throw Error('Adresse Bitcoin publique invalide.');
