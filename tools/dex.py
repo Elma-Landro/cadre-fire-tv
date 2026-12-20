@@ -12,7 +12,7 @@ def pad(n): return (-n)%4
 def uleb(i):
  assert 0<=i<=0xffffffff
  return bytes([(i&127)|128])+uleb(i>>7) if i>=128 else bytes([i])
-C='Lio/github/elmalandro/cadre/MainActivity;'
+C='Lio/github/elmalandro/cadre/libre/MainActivity;'
 A='Landroid/app/Activity;'
 V='Landroid/view/View;'
 W='Landroid/webkit/WebView;'
@@ -25,7 +25,7 @@ B='Landroid/os/Bundle;'
 WC='Landroid/webkit/ValueCallback;'
 CTX='Landroid/content/Context;'
 WI='Landroid/view/Window;'
-L='Lio/github/elmalandro/cadre/LocalClient;'
+L='Lio/github/elmalandro/cadre/libre/LocalClient;'
 WEB='Landroid/webkit/WebViewClient;'
 AM='Landroid/content/res/AssetManager;'
 RES='Landroid/webkit/WebResourceResponse;'

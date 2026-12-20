@@ -1,6 +1,6 @@
 /*
  * Cadre — passerelle privée Google Apps Script, moteur V8.
- * Uniquement des lectures Drive. Ne jamais journaliser la requête.
+ * Lectures Drive et Alchemy facultatif. Ne jamais journaliser la requête.
  * Depuis l'éditeur, exécuter initialiserCadre une fois, puis lire CLE_CADRE
  * dans les propriétés du script. Voir DRIVE.txt.
  */
@@ -54,9 +54,10 @@ function doPost(e) {
   try {
     const post = e && e.postData;
     if (!post || !/^text\/plain(?:\s*;|$)/i.test(post.type || '') ||
-        typeof post.contents !== 'string' || post.contents.length > 1024) return refus_();
+        typeof post.contents !== 'string' || post.contents.length > 3000) return refus_();
     const req = JSON.parse(post.contents);
     if (!req || !autorise_(req.key)) return refus_();
+    if (req.op === 'alchemy') return json_(pageAlchemy_(req));
     if (req.op === 'list') return json_({ok:true, items:liste_()});
     if (req.op === 'image' && typeof req.id === 'string' && ID_.test(req.id) &&
         typeof req.preview === 'boolean') return json_(image_(req.id,req.preview));
@@ -274,4 +275,84 @@ function dimensionsOk_(a,mime) {
     return box.length===4 && ok(box[2],box[3]);
   }
   return false;
+}
+
+const RESEAUX_ALCHEMY_ = {
+  Ethereum:'eth-mainnet', Polygon:'polygon-mainnet', Base:'base-mainnet',
+  Optimism:'opt-mainnet', Arbitrum:'arb-mainnet'
+};
+
+function pageAlchemy_(req) {
+  const refus={ok:false,error:'ALCHEMY_ERROR'};
+  const config={ok:false,error:'ALCHEMY_CONFIG'};
+  try {
+    const chain=req.network, cursor=req.cursor===undefined ? '' : req.cursor;
+    const curseurValide=s=>typeof s==='string' && s.length<=640 && !/[\x00-\x1f\x7f]/.test(s);
+    if (typeof chain!=='string' || !Object.prototype.hasOwnProperty.call(RESEAUX_ALCHEMY_,chain) ||
+        !curseurValide(cursor)) return refus;
+    const props=PropertiesService.getScriptProperties();
+    const cle=(props.getProperty('ALCHEMY_KEY') || '').trim();
+    const compte=(props.getProperty('ADRESSE_EVM') || '').trim().toLowerCase();
+    if (!/^[a-zA-Z0-9_-]{8,160}$/.test(cle) || !/^0x[0-9a-f]{40}$/.test(compte)) return config;
+    const base='https://'+RESEAUX_ALCHEMY_[chain]+'.g.alchemy.com/nft/v3/'+cle+'/getNFTsForOwner';
+    const url=base+'?owner='+compte+'&withMetadata=true&pageSize=100&excludeFilters%5B%5D=SPAM'+
+      (cursor?'&pageKey='+encodeURIComponent(cursor):'');
+    if (url.length>2082) return refus;
+    const r=UrlFetchApp.fetch(url,{method:'get',headers:{Accept:'application/json'},escaping:false,
+      followRedirects:false,muteHttpExceptions:true});
+    const code=r.getResponseCode();
+    if (code===429) return {ok:false,error:'ALCHEMY_RATE'};
+    if (code===401 || code===403) return config;
+    if (code!==200) return refus;
+    const page=JSON.parse(r.getContentText());
+    if (!page || !Array.isArray(page.ownedNfts) || page.ownedNfts.length>100) return refus;
+    const next=page.pageKey==null ? '' : page.pageKey;
+
+    // Un texte ou une URL de métadonnées n’est jamais une instruction. Seule
+    // une liste de champs est transmise, jamais une réponse ou erreur brute.
+    function sensible(s) {
+      let val=s;
+      for (let i=0;i<3;i++) {
+        const lower=val.toLowerCase();
+        if (lower.includes(cle.toLowerCase()) || lower.includes(req.key) || lower.includes(compte) ||
+            /opensea|seadn|[?&](?:api[-_]?key|key|token|access_token|auth|signature|x-amz-[^=]+)=/i.test(val))
+          return true;
+        if (!/%[0-9a-f]{2}/i.test(val)) break;
+        try { val=decodeURIComponent(val); } catch (_) { return true; }
+      }
+      return false;
+    }
+    if (!curseurValide(next) || sensible(next) || (next && next===cursor)) return refus;
+    const champ=s=>typeof s==='string' && s.length<=4096 && !sensible(s) ? texte_(s) : '';
+    const media=s=>{
+      if (typeof s!=='string' || !s || s.length>2048 || /[\s\\\x00-\x1f\x7f]/.test(s) || sensible(s)) return '';
+      s=s.replace(/^ipfs:\/\/(?:ipfs\/)?([a-z0-9]{32,120})(\/|$)/i,'https://ipfs.io/ipfs/$1$2');
+      const m=/^https:\/\/([a-z0-9.-]+)\//i.exec(s);
+      if (!m || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(m[1]) ||
+          /(?:^|\.)(?:localhost|local|internal|g\.alchemy\.com)$/i.test(m[1])) return '';
+      return s;
+    };
+    const items=[];
+    for (const nft of page.ownedNfts) {
+      if (!nft || !nft.contract || nft.contract.isSpam===true || nft.isSpam===true) continue;
+      const contract=nft.contract.address;
+      if (typeof contract!=='string' || !/^0x[0-9a-f]{40}$/i.test(contract) || sensible(contract)) continue;
+      // Un identifiant ERC-1155 peut dépasser largement la précision de Number.
+      let token=nft.tokenId;
+      if (Number.isSafeInteger(token)) token=String(token);
+      if (typeof token!=='string' || !/^[0-9]{1,78}$/.test(token) || sensible(token)) continue;
+      token=token.replace(/^0+(?=\d)/,'');
+      const standard=({ERC721:'ERC-721', ERC1155:'ERC-1155', ERC404:'ERC-404'})[nft.tokenType];
+      if (typeof standard!=='string') continue;
+      const image=nft.image || {}, meta=(nft.raw && nft.raw.metadata) || {};
+      const original=media(image.originalUrl) || media(meta.image);
+      const url=media(image.cachedUrl) || original || media(image.pngUrl) || media(image.thumbnailUrl);
+      if (!url) continue;
+      const collection=champ(nft.contract.name) || champ(nft.contract.symbol);
+      const title=champ(nft.name) || champ(meta.name) || ((collection || 'NFT')+' #'+token);
+      items.push({title,chain,contract:contract.toLowerCase(),token,standard,collection,url,
+        fallback:original===url?'':original});
+    }
+    return {ok:true,items,next};
+  } catch (_) { return refus; }
 }

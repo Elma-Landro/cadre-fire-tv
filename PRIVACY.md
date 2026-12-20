@@ -7,3 +7,11 @@ Si tu relies Drive, la TV contacte Google Apps Script par HTTPS au démarrage, �
 La TV garde les réglages, les orientations par œuvre, la liste et la liaison avec son secret dans le stockage local de la WebView, sans chiffrement applicatif. Le cache IndexedDB vise 96 Mio d’images. Toute personne ayant le lien complet peut lire les images. Ne publie jamais de capture du lien, de journaux privés ou de clé dans un ticket.
 
 **Source → Déconnecter Drive** retire la liaison et la liste, réinitialise les favoris et masquages et demande l’effacement du cache. Pour céder ton appareil, efface également les données de l’application dans les paramètres Fire TV. Pour révoquer une liaison côté Google, supprime CLE_CADRE et désactive le déploiement comme décrit dans DRIVE.txt. Les copies déjà obtenues restent chez leurs destinataires.
+
+## Sources facultatives
+
+TokenScan reçoit l’adresse publique Bitcoin saisie à chaque actualisation. Cadre conserve les noms des actifs compatibles. Le CDN Counterparty reçoit le nom de la carte chargée. Si tu configures Alchemy, Google Apps Script conserve l’adresse publique EVM et la clé API dans ses propriétés. Alchemy reçoit ces deux valeurs, le réseau demandé et les requêtes de pagination. La TV conserve les références et les liens d’images. Toute personne disposant de la liaison Drive peut également solliciter ces requêtes si elles sont configurées.
+
+Les hébergeurs de médias voient ton adresse IP et les ressources demandées, y compris lors du préchargement. Une version personnalisée avec des contrats peut transmettre le contrat et le numéro du jeton à PublicNode. Lors de la réouverture d’une sélection, le lecteur peut recharger ses images. Les inventaires eux-mêmes sont actualisés manuellement.
+
+Source → Oublier les inventaires retire les listes TokenScan et Alchemy et vide le cache applicatif. Les favoris, rotations et réglages peuvent conserver des identifiants. Déconnecter Drive efface aussi la liste Alchemy. Les données du projet Google doivent être gérées séparément.

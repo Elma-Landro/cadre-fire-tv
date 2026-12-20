@@ -68,8 +68,8 @@ methods=[(types[c],strings[s],protos[t])for c,t,s in table(5,'HHI')]
 ordered(fields)
 ordered(methods)
 classes=table(6,'8I')
-main='Lio/github/elmalandro/cadre/MainActivity;'
-client='Lio/github/elmalandro/cadre/LocalClient;'
+main='Lio/github/elmalandro/cadre/libre/MainActivity;'
+client='Lio/github/elmalandro/cadre/libre/LocalClient;'
 webclient='Landroid/webkit/WebViewClient;'
 response='Landroid/webkit/WebResourceResponse;'
 am='Landroid/content/res/AssetManager;'

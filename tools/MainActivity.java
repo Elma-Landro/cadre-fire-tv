@@ -1,6 +1,6 @@
 // Java reference equivalent of the two small Android classes in dex.py.
 // Authoritative build from the Python emitter enumerates the packaged files.
-package io.github.elmalandro.cadre;
+package io.github.elmalandro.cadre.libre;
 import android.app.Activity;
 import android.content.res.AssetManager;
 import android.os.*;
@@ -67,7 +67,7 @@ final class LocalClient extends WebViewClient {
         if(!url.startsWith(ROOT))return null;
         String p=url.substring(ROOT.length());
         try {
-            if(p.matches("(index[.]html|style[.]css|(?:catalog|drive|app|labels|live)[.]js|art/[A-Za-z0-9._-]+)")) {
+            if(p.matches("(index[.]html|style[.]css|(?:catalog|drive|app|labels|live|online)[.]js|art/[A-Za-z0-9._-]+)")) {
                 String mime = p.endsWith(".js") ? "application/javascript" :
                     p.endsWith(".css") ? "text/css" : p.endsWith(".html") ? "text/html" :
                     p.endsWith(".svg") ? "image/svg+xml" :

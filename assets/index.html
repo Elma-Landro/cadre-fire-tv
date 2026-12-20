@@ -2,7 +2,7 @@
 <html lang="fr"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: blob: data:; media-src 'self' file: blob: data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; frame-src 'self' file:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: blob: data:; media-src 'self' file: blob: data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cdn.xcp.io https://nft-cdn.alchemy.com https://ipfs.io https://dweb.link https://gateway.pinata.cloud https://arweave.net https://arweave.dev https://i.imgur.com https://*.arweave.net https://*.ipfs.dweb.link https://tokenscan.io https://ethereum-rpc.publicnode.com https://base-rpc.publicnode.com https://polygon-bor-rpc.publicnode.com https://arbitrum-rpc.publicnode.com https://optimism-rpc.publicnode.com; object-src 'none'; frame-src 'self' file:; base-uri 'none'; form-action 'none'">
 <title>Cadre Libre</title>
 <link rel="stylesheet" href="style.css">
 </head><body>
@@ -22,16 +22,16 @@
  <div id="empty" hidden>
   <div id="welcome"><span class="logo"><i></i></span><h2>Cadre Libre</h2>
   <p>Choisis les images à exposer sur cet écran.</p>
-  <p>Configure la passerelle Google Drive avec le guide DRIVE.txt<br>puis saisis le lien privé sur la TV.</p>
+  <p>Google Drive avec le guide DRIVE.txt<br>ou ☰ → Source pour Bitcoin et les NFT.</p>
   <strong>OK &nbsp; Relier mon Drive</strong><small>↑ &nbsp; Tourner l’affichage &nbsp; · &nbsp; ☰ &nbsp; Menu</small></div>
   <div id="noMatch"><h2>Aucune œuvre dans cette sélection</h2>☰ &nbsp; Menu pour modifier l’exposition ou retrouver les œuvres masquées</div></div>
  <div id="notice" role="status" hidden></div>
  <aside id="panel" hidden>
-  <header><span class="logo"><i></i></span><strong>Cadre Libre</strong><span class="edition">1.3</span><small id="status"></small></header>
+  <header><span class="logo"><i></i></span><strong>Cadre Libre</strong><span class="edition">1.5</span><small id="status"></small></header>
   <div id="menu" role="menu"></div>
   <footer id="guide"></footer>
  </aside>
  <div id="spinner" hidden></div>
 </div>
-<script src="catalog.js"></script><script src="labels.js"></script><script src="drive.js"></script><script src="live.js"></script><script src="app.js"></script>
+<script src="catalog.js"></script><script src="labels.js"></script><script src="drive.js"></script><script src="live.js"></script><script src="online.js"></script><script src="app.js"></script>
 </body></html>

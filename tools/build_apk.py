@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.asymmetric import padding, rsa
 from cryptography.hazmat.primitives.serialization import pkcs7
 from cryptography.x509.oid import NameOID
 
-APP = 'io.github.elmalandro.cadre'
+APP = 'io.github.elmalandro.cadre.libre'
 ANDROID = 'http://schemas.android.com/apk/res/android'
 NONE = 0xffffffff
 ICON, BANNER = 0x7f010000, 0x7f010001
@@ -106,7 +106,7 @@ def manifest():
         start(tag, **kw)
         end()
     node(0x100, u32(prefix, ns))
-    start('manifest', package=APP, versionCode=4, versionName='1.3')
+    start('manifest', package=APP, versionCode=6, versionName='1.5')
     empty('uses-sdk', minSdkVersion=26, targetSdkVersion=28)
     empty('uses-permission', name='android.permission.INTERNET')
     empty('uses-feature', name='android.hardware.touchscreen', required=False)

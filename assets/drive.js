@@ -54,6 +54,11 @@ window.CadreDrive=(function(){
     let x;
     try{if(xhr.status!==200)throw Error();x=JSON.parse(xhr.responseText)}
     catch(_){return reject(new Error('Réponse Google invalide. Vérifie le déploiement.'))}
+    if(x&&!x.ok&&fields.op==='alchemy'){
+     const tip=x.error==='ALCHEMY_RATE'?'Quota Alchemy atteint. Réessaie plus tard.':
+      x.error==='ALCHEMY_CONFIG'?'Vérifie la clé et l’adresse dans le script.':'Vérifie le déploiement du script 1.5.';
+     return reject(new Error(tip))
+    }
     if(!x||!x.ok)return reject(new Error(x&&x.error==='Accès refusé.'?'Clé refusée. Vérifie la liaison.':'Fichier ou dossier indisponible.'));
     resolve(x)
    };
@@ -79,7 +84,7 @@ window.CadreDrive=(function(){
   const out=valid((await send(a,{op:'list'},150000)).items);
   if(!out.length&&value)throw Error('Aucune image disponible dans ce dossier.');
   if(epoch!==gen)throw Error('Liaison annulée.');
-  if(value){await clear();saved=a;set('drive',a.url+'#'+a.key)}
+  if(value){await clear();set('alchemy',null);saved=a;set('drive',a.url+'#'+a.key)}
   set('index',out);return out;
  }
  async function fresh(item,preview,gen){
@@ -102,6 +107,7 @@ window.CadreDrive=(function(){
   const p=fresh(item,!!preview,g);inflight.set(id,p);
   try{return await p}finally{inflight.delete(id)}
  }
- function unlink(){saved=null;set('drive',null);set('index',null);return clear()}
- return {list,picture,clear,unlink,parse,get,set,linked:()=>!!saved,items:()=>saved?valid(get('index',[])):[]}
+ function unlink(){saved=null;set('alchemy',null);set('drive',null);set('index',null);return clear()}
+ return {list,picture,clear,unlink,parse,get,set,cached,put,epoch:()=>epoch,
+  alchemy:(network,cursor)=>send(saved,{op:'alchemy',network,cursor},65000),linked:()=>!!saved,items:()=>saved?valid(get('index',[])):[]}
 })();

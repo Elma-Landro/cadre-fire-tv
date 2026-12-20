@@ -2,7 +2,8 @@
 (function(){
  const $=id=>document.getElementById(id);
  const G=window.CadreDrive, local=window.BUILTIN, stage=$('stage'),frame=$('frame'),panel=$('panel');
- const Live=window.CadreLive;
+ const Live=window.CadreLive,N=window.CadreNet;
+ let indexing=false,indexingText='',resumeNet=false;
  const periods=[10,20,30,60,120,300,600,900,1800,3600,10800,86400],
        mats=['#000000','#f2ebdd','#ffffff','#142627'],names=['Noir','Ivoire','Blanc','Vert sombre'],
        rotations=['Paysage','Écran tourné à droite','Écran tourné à gauche','Paysage inversé'],angles=[0,-90,90,180];
@@ -76,9 +77,10 @@
   for(let n=a.length-1;n>0;n--){let i=Math.floor(Math.random()*(n+1));[a[i],a[n]]=[a[n],a[i]]}return a
  }
  function rebuild(target){
-  if(!local.length)opts.source='all';
+  if(!local.length&&opts.source==='local')opts.source='all';
   if(opts.source==='drive'&&!remote.length)opts.source='all';
-  const pool=opts.source==='local'?local:opts.source==='drive'?remote:local.concat(remote);
+  const pool=opts.source==='walletbtc'?N.heldBTC():opts.source==='walletevm'?N.heldEVM():
+   opts.source==='direct'?N.btc.concat(N.evm):opts.source==='local'?local:opts.source==='drive'?remote:local.concat(remote);
   const all=Array.from(new Map(pool.map(x=>[x.id,x])).values()).map(rendering);
   const skip=new Set(opts.hidden);
   library=all.filter(x=>!skip.has(x.id));hidden=all.filter(x=>skip.has(x.id));
@@ -114,6 +116,7 @@
   if(open()||stopped||opts.paused||busy||list.length<2)return;
   timer=setTimeout(()=>move(1),opts.period*1000);
   let next=list[(at+1)%list.length];
+  if(next.net)prefetch=setTimeout(()=>N.image(next).catch(()=>{}),Math.min(8000,opts.period*350));
   if(next.remote&&!spare.has(next.id))prefetch=setTimeout(()=>G.picture(next,false).catch(()=>{}),Math.min(8000,opts.period*350))
  }
  function togglePause(v){
@@ -124,7 +127,7 @@
  async function prepare(item,src,tag,forceVideo){
   let video=forceVideo||/\.(?:mp4|webm)$/i.test(src)||src.indexOf('data:video/')===0;
   let el=document.createElement(video?'video':'img');el.setAttribute('aria-label',item.title);
-  if(video){el.muted=true;el.defaultMuted=true;el.loop=true;el.playsInline=true;el.preload='auto'}
+  if(video){el.muted=!opts.videoSound;el.defaultMuted=!opts.videoSound;el.loop=true;el.playsInline=true;el.preload='auto'}
   else el.alt=item.title;
   await new Promise((ok,no)=>{
    let timeout=setTimeout(()=>done(false),14000);
@@ -153,6 +156,21 @@
     if(temp)URL.revokeObjectURL(temp);
     if(copy.poster){try{return {el:await prepare(item,copy.poster,tag),preview:true}}catch(_){}}
     if(!item.remote)throw e
+   }
+  }
+  if(item.net){
+   let url;
+   try{
+    const blob=await N.image(item);
+    if(tag!==version)return {};
+    url=URL.createObjectURL(blob);
+    const el=await prepare(item,url,tag);
+    return {el,url,preview:false}
+   }catch(e){
+    if(url)URL.revokeObjectURL(url);
+    const alternate=remote.find(x=>x.id===item.id);
+    if(!alternate||tag!==version)throw e;
+    item=alternate
    }
   }
   for(const low of [false,true]){
@@ -191,10 +209,11 @@
  }
  async function display(info,direction,override){
   const tag=++version,item=override||now();busy=true;tick();
+  N.cancelExcept(item&&item.net?item.id:null);
   if(Live.active())cleanup();
   clearTimeout(spin);$('spinner').hidden=true;
   $('empty').hidden=!!item;
-  const first=!local.length&&!G.linked();
+  const first=!local.length&&!G.linked()&&!library.length;
   $('welcome').hidden=!first;$('noMatch').hidden=first;
   if(!item){cleanup();current=null;busy=false;resetLabel();return}
   spin=setTimeout(()=>{$('spinner').hidden=false},550);
@@ -208,6 +227,7 @@
    if(tag!==version||!obj.el){if(obj.url)URL.revokeObjectURL(obj.url);return}
    cleanup();activeURL=obj.url;
    stage.appendChild(obj.el);
+   if(item.net){item.w=obj.el.naturalWidth;item.h=obj.el.naturalHeight}
    if(obj.el.tagName==='VIDEO'&&!stopped)obj.el.play().catch(()=>{
     if(tag===version&&!stopped)toastText('Animation indisponible sur cet appareil.',3500)
    });
@@ -221,7 +241,8 @@
     at=(at+list.length+(direction||1))%list.length;return display(false,direction)
    }
    if(item.remote&&local.length){opts.source='local';opts.filter='all';opts.shape=0;failed=0;rebuild(null);toastText('Drive indisponible · sélection embarquée',4500);return display(true)}
-   opts.paused=true;toastText('Lecture interrompue · choisis une autre œuvre.',5000)
+   if(item.net&&(!current||!list.some(x=>x.id===current.id))){cleanup();current=null;$('empty').hidden=false;$('welcome').hidden=true;$('noMatch').hidden=false;resetLabel()}
+   failed=0;opts.paused=true;save();toastText('Lecture interrompue · choisis une autre œuvre.',5000)
   }finally{if(tag===version){busy=false;clearTimeout(spin);$('spinner').hidden=true;tick()}}
  }
  function move(d){if(!list.length){show();return}at=(at+d+list.length)%list.length;display(false,d)}
@@ -239,7 +260,30 @@
   close();display(true)
  }
  function source(s){
-  opts.source=s;opts.filter='all';opts.shape=0;rebuild(null);close();display(true)
+  failed=0;opts.source=s;opts.filter='all';opts.shape=0;rebuild(null);close();display(true)
+ }
+ async function inventory(network){
+  if(indexing||pending)return toastText('Actualisation déjà en cours.');
+  let address='';
+  if(!network){
+   address=(window.prompt('Adresse publique Bitcoin à transmettre à TokenScan pour lire les cartes Counterparty. Jamais de clé privée ni de phrase de récupération.','')||'').trim();
+   if(!address)return
+  }
+  const origin=section;
+  indexing=true;
+  const status=t=>{indexingText=t;if(open())$('status').textContent=t};
+  try{
+   const n=network?await N.alchemy(network,status):await N.tokenScan(address,status);
+   const wallet=network?'walletevm':'walletbtc';
+   if((n&&open()&&section===origin)||opts.source===wallet)source(wallet);
+   toastText(n?n+' références · '+(network||'Bitcoin'):'Aucun actif compatible pour ce compte.',4300)
+  }catch(e){toastText(e.message,5500)}
+  finally{indexing=false;indexingText='';if(open())draw()}
+ }
+ async function forget(){
+  if(indexing||pending)return toastText('Attends la fin de la mise à jour.');
+  if(!window.confirm('Retirer les inventaires TokenScan et Alchemy de la TV et vider le cache ?'))return;
+  G.set('tokens',null);G.set('alchemy',null);source('all');await G.clear();toastText('Inventaires et cache effacés')
  }
  async function sync(link,quiet){
   if(pending)return;
@@ -250,7 +294,7 @@
    remote=fresh;
    if(link){opts.hidden=[];opts.favorites=[];opts.source='all';opts.filter='all';opts.shape=0;opts.value='';close()}
    if(link){rebuild((remote.find(x=>!spare.has(x.id))||remote[0]).id);display(true)}
-   else{
+   else if(['drive','all'].includes(opts.source)){
     const id=current&&current.id;rebuild(id);
     if(current&&now()&&now().id===id&&current.version===now().version&&(Live.active()||opts.paused)){
       current=Object.assign({},current,now());layout()
@@ -273,17 +317,33 @@
  function action(label,value,fn,group){rows.push({label,value,fn,group})}
  function submenu(name){filterReturn=focus;section=name;focus=0;draw()}
  function options(){
-  rows=[];const status= $('status');status.textContent=onlineLabel||list.length+(list.length===1?' œuvre':' œuvres');
+  rows=[];const status= $('status');status.textContent=indexingText||onlineLabel||list.length+(list.length===1?' œuvre':' œuvres');
+  if(section==='alchemy'){
+   for(const name of N.networks)action(name,'Actualiser',()=>inventory(name),name==='Ethereum'?'Alchemy · un réseau à la fois':'');
+   action('Retour','‹',back);return
+  }
   if(section==='sources'){
+   const heldB=N.heldBTC().length,heldE=N.heldEVM().length;
+   if(N.btc.length+N.evm.length)action('Catalogue en ligne',String(N.btc.length+N.evm.length),()=>source('direct'));
+   action('Actualiser via TokenScan','›',()=>inventory(''),'Mes adresses publiques');
+   if(heldB)action('Mes cartes Bitcoin',String(heldB),()=>source('walletbtc'));
+   action('Actualiser via Alchemy','›',()=>G.linked()?submenu('alchemy'):toastText('Relie le script Google 1.5 configuré pour Alchemy.',5000));
+   if(heldE)action('Mes NFT sur Alchemy',String(heldE),()=>source('walletevm'));
+   if(heldB||heldE)action('Oublier les inventaires','›',forget);
+
    if(local.length)action('Tout réunir','Sélection et Drive',()=>source('all'),'Sources');
    if(local.length)action('Sélection embarquée',String(local.length),()=>source('local'));
    if(remote.length)action('Drive seul',String(remote.length),()=>source('drive'));
    if(G.linked()){
     action('Actualiser',pending?'En cours…':String(remote.length)+' images',()=>sync(null,false),'Google Drive');
-    action('Vider le cache','96 Mio max.',async()=>{await G.clear();toastText('Cache vidé')});
+
     action('Changer la liaison','›',connect);
     action('Déconnecter Drive','›',unlink)
    }else action('Relier mon Drive',pending?'En cours…':'›',connect,'Google Drive');
+   action('Vider le cache','96 Mio max.',async()=>{
+    if(busy||indexing||pending)return toastText('Chargement en cours.');
+    N.cancelExcept(null);await G.clear();toastText('Cache vidé')
+   },'Stockage');
    action('Retour au menu','‹',back);return
   }
   if(section==='hidden'){
@@ -312,7 +372,7 @@
   if(!local.length&&!G.linked())action('Relier mon Drive','›',connect,'Premier démarrage');
   action('Exposition',mainFilter+'  ›',()=>submenu('filter'),'Collection');
   action('Parcourir',list.length?(at+1)+' / '+list.length+'  ›':'Aucune',()=>{if(list.length){submenu('browse');focus=at;draw()}else submenu('filter')});
-  action('Source',({all:local.length?(G.linked()?'Tout réunir':'Embarquée'):(G.linked()?'Google Drive':'Aucune'),local:local.length?'Embarquée':'Aucune',drive:'Google Drive'})[opts.source]+'  ›',()=>submenu('sources'));
+  action('Source',({all:local.length?(G.linked()?'Tout réunir':'Embarquée'):(G.linked()?'Google Drive':'Aucune'),local:local.length?'Embarquée':'Aucune',drive:'Google Drive',direct:'En ligne',walletbtc:'Bitcoin',walletevm:'NFT'})[opts.source]+'  ›',()=>submenu('sources'));
   action('Favori',current&&opts.favorites.includes(current.id)?'♥  Oui':'♡  Non',favorite);
   action('Masquer cette œuvre',current?'OK':'—',conceal);
   if(current)action('Tourner cette œuvre',['Original','90°','180°','270°'][turnOf(current.id)],turnPiece,'Œuvre');
@@ -322,6 +382,9 @@
   action('Durée',periodText(opts.period),d=>{opts.period=change(periods,opts.period,d)});
   action('Ordre',opts.random?'Aléatoire':'Dans l’ordre',()=>{opts.random=!opts.random;rebuild((current||{}).id)});
   if(local.some(x=>x.program))action('Rendu génératif',opts.programs?'Activé':'Images fixes',()=>{opts.programs=!opts.programs;save();reselect()},'Programmes locaux');
+  if(local.some(x=>/\.(mp4|webm)$/i.test(x.src)))action('Son des vidéos',opts.videoSound?'Activé':'Coupé',()=>{
+   opts.videoSound=!opts.videoSound;const v=stage.firstElementChild;if(v&&v.tagName==='VIDEO')v.muted=!opts.videoSound
+  });
   action('Cartel',modes[opts.labelMode],d=>{opts.labelMode=(opts.labelMode+3+d)%3;resetLabel()},'Présentation');
   action('Fond',names[opts.mat],d=>{opts.mat=(opts.mat+4+d)%4;fit()});
   action('Marge',opts.margin?opts.margin+' %':'Aucune',d=>{opts.margin=change([0,2,4,6,9,12],opts.margin,d);fit()});
@@ -371,7 +434,8 @@
  }
  function back(){
   if(open()){
-   if(section==='hidden'){section='filter';focus=4;draw()}else if(section){section='';focus=filterReturn;draw()}
+   if(section==='alchemy'){section='sources';focus=filterReturn;filterReturn=2;draw()}
+   else if(section==='hidden'){section='filter';focus=4;draw()}else if(section){section='';focus=filterReturn;draw()}
    else close()
   }else if(details){details=false;layout()}
   else toastText('Deux retours rapides pour quitter · ☰ pour le menu',1700)
@@ -387,7 +451,7 @@
    return
   }
   if(!list.length&&G.linked()&&[23,66].includes(key)){show();return}
-  if(!local.length&&!G.linked()&&[23,66].includes(key)){connect();return}
+  if(!list.length&&!local.length&&!G.linked()&&[23,66].includes(key)){connect();return}
   if([21,88,89].includes(key))move(-1);
   else if([22,87,90].includes(key))move(1);
   else if(key===19)rotate(1);
@@ -398,6 +462,10 @@
  window.cadreLife=function(visible){
   if(stopped===!visible)return;
   stopped=!visible;const el=stage.firstElementChild;
+  if(!visible){
+   if(busy&&now()&&now().net){resumeNet=true;++version;busy=false;clearTimeout(spin);$('spinner').hidden=true}
+   N.cancelExcept(null)
+  }else if(resumeNet){resumeNet=false;display();return}
   if(!visible&&Live.active()){cleanup();++version;busy=false;clearTimeout(spin);$('spinner').hidden=true}
   else if(visible&&now()&&now().running&&!Live.active()){display();return}
   if(el&&el.tagName==='VIDEO'){if(visible)el.play().catch(()=>{});else el.pause()}

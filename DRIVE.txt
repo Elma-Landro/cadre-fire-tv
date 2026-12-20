@@ -16,6 +16,7 @@ la clé pour toi. Aucune connexion au portefeuille n'est nécessaire.
    les autorisations après avoir vérifié le code. Google peut demander la
    lecture de tout Drive et l'accès à un service externe. Le script restreint
    lui-même les lectures au dossier prévu, avec appels HTTPS vers Google.
+   Alchemy est facultatif. Voir ALCHEMY.md pour les appels externes activés par cette option.
    Sélectionne seulement ton propre projet. Ne donne pas ces droits à une
    application tierce. N'utilise pas le bouton Déboguer avec des données
    réelles. Le code n'écrit ni clé ni adresse dans les journaux.
