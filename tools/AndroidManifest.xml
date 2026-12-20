@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.elmalandro.cadre.libre.v16.test" android:versionCode="7" android:versionName="1.6-test">
+  <uses-sdk android:minSdkVersion="25" android:targetSdkVersion="28"/>
+  <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+  <uses-feature android:name="android.software.leanback" android:required="false"/>
+  <application android:allowBackup="false" android:usesCleartextTraffic="false" android:hardwareAccelerated="true" android:label="Cadre Libre Test" android:icon="@drawable/icon" android:banner="@drawable/banner" android:theme="@android:style/Theme.Holo.NoActionBar.Fullscreen">
+    <activity android:name="io.github.elmalandro.cadre.libre.v16.MainActivity" android:exported="true" android:screenOrientation="landscape" android:banner="@drawable/banner">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
