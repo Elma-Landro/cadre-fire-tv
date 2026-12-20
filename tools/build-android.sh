@@ -3,8 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 sdk="${ANDROID_HOME:?Android SDK required}"
-tools="$sdk/build-tools/35.0.0"
-platform="$sdk/platforms/android-35/android.jar"
+tools="$(find "$sdk/build-tools" -mindepth 1 -maxdepth 1 -type d -name '[0-9]*.0.[0-9]' | sort -V | tail -1)"
+platform="$(find "$sdk/platforms" -name android.jar | sort -V | tail -1)"
+test -f "$platform" && test -x "$tools/d8" || exit 1
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work"/{classes,dex,res/drawable-nodpi} build
