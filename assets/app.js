@@ -402,7 +402,14 @@
  async function prepare(item,src,tag,forceVideo){
   let video=forceVideo||/\.(?:mp4|webm)$/i.test(src)||src.indexOf('data:video/')===0;
   let el=document.createElement(video?'video':'img');el.setAttribute('aria-label',item.title);
-  if(video){el.muted=!opts.videoSound;el.defaultMuted=!opts.videoSound;el.loop=true;el.playsInline=true;el.preload='auto'}
+  if(video){
+   // Ask the WebView for local playback before it sees the media URL.
+   el.controls=false;
+   el.setAttribute('disableremoteplayback','');
+   el.setAttribute('controlslist','noremoteplayback');
+   if('disableRemotePlayback' in el)el.disableRemotePlayback=true;
+   el.muted=!opts.videoSound;el.defaultMuted=!opts.videoSound;el.loop=true;el.playsInline=true;el.preload='auto'
+  }
   else el.alt=item.title;
   await new Promise((ok,no)=>{
    let timeout=setTimeout(()=>done(false),14000);

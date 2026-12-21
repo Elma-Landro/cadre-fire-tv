@@ -6,13 +6,19 @@ Un écran, une œuvre à la fois. Cadre Libre transforme un écran HDMI relié �
 
 ## Téléchargement · 1.7
 
-[APK Fire OS signé](https://github.com/Elma-Landro/cadre-fire-tv/raw/refs/heads/main/downloads/Cadre-Libre_1.7.apk) · [Somme SHA-256](downloads/SHA256SUMS) · [Sources correspondantes](./)
+[APK Fire OS signé](https://github.com/Elma-Landro/cadre-fire-tv/raw/refs/heads/main/downloads/Cadre-Libre_1.7.apk) · [Somme SHA-256](downloads/SHA256SUMS) · [Sources correspondantes](https://github.com/Elma-Landro/cadre-fire-tv/tree/de230d21b8d096aa4034ff129331e52dfebf53e1)
 
 **Depuis la 1.6** · Installe la 1.7 par-dessus la 1.6 officielle. Elles partagent le même identifiant et le même certificat. Inutile de désinstaller ou de modifier le script Drive.
 
 **Depuis la 1.3 ou la 1.5** · L’identifiant et la signature ont changé à partir de la 1.6. Conserve la version précédente tant que tu testes la nouvelle. Renseigne à nouveau ta liaison Drive. Chaque installation conserve ses propres réglages et ses favoris. Empreinte SHA-256 du certificat 1.6 et 1.7 `19238bbe55e29148aff8a10a7e692a955f0da50d62e34d2f1eade07f7988c79a`.
 
 **Compatibilité** · APK Android pour Fire OS, minimum API 25 à titre expérimental. Le fonctionnement sur Fire OS 6 dépend aussi du moteur WebView et reste à vérifier sur appareil. Les appareils sous Vega OS ne peuvent pas installer cet APK.
+
+## Correctif du cartel dans les sources
+
+Le téléchargement ci-dessus reste la version 1.7. Pour essayer ces changements, [compile les sources actuelles](BUILD.md).
+
+La flèche ↓ affiche ou masque les détails. Sur un écran 16:9, une œuvre 4:3 reste centrée à la même taille quand le cartel s’ouvre dans la marge droite. Lorsque les marges latérales sont trop étroites, les informations se regroupent sous l’œuvre. Le lecteur demande aussi à la WebView de masquer les commandes de diffusion vidéo.
 
 ## Piloter le cadre depuis son téléphone
 
