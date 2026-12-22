@@ -1179,6 +1179,8 @@ var qrcode = function() {
   // qrPolynomial
   //---------------------------------------------------------------------
 
+  // Cadre: older Android WebViews need explicit zero padding and a
+  // non-recursive remainder when building the QR error correction bytes.
   function qrPolynomial(num, shift) {
 
     if (typeof num.length == 'undefined') {
@@ -1190,7 +1192,7 @@ var qrcode = function() {
       while (offset < num.length && num[offset] == 0) {
         offset += 1;
       }
-      var _num = new Array(num.length - offset + shift);
+      var _num = new Uint8Array(num.length - offset + shift);
       for (var i = 0; i < num.length - offset; i += 1) {
         _num[i] = num[i + offset];
       }
@@ -1209,10 +1211,11 @@ var qrcode = function() {
 
     _this.multiply = function(e) {
 
-      var num = new Array(_this.getLength() + e.getLength() - 1);
+      var num = new Uint8Array(_this.getLength() + e.getLength() - 1);
 
       for (var i = 0; i < _this.getLength(); i += 1) {
         for (var j = 0; j < e.getLength(); j += 1) {
+          if (!_this.getAt(i) || !e.getAt(j)) continue;
           num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
         }
       }
@@ -1222,23 +1225,18 @@ var qrcode = function() {
 
     _this.mod = function(e) {
 
-      if (_this.getLength() - e.getLength() < 0) {
-        return _this;
+      var bytes = new Uint8Array(_num);
+      var last = bytes.length - e.getLength();
+      for (var start = 0; start <= last; start += 1) {
+        var lead = bytes[start];
+        if (!lead) continue;
+        var ratio = QRMath.glog(lead) - QRMath.glog(e.getAt(0));
+        for (var i = 0; i < e.getLength(); i += 1) {
+          var coefficient = e.getAt(i);
+          if (coefficient) bytes[start + i] ^= QRMath.gexp(QRMath.glog(coefficient) + ratio);
+        }
       }
-
-      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
-
-      var num = new Array(_this.getLength() );
-      for (var i = 0; i < _this.getLength(); i += 1) {
-        num[i] = _this.getAt(i);
-      }
-
-      for (var i = 0; i < e.getLength(); i += 1) {
-        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
-      }
-
-      // recursive call
-      return qrPolynomial(num, 0).mod(e);
+      return qrPolynomial(bytes.subarray(Math.max(0, last + 1)), 0);
     };
 
     return _this;

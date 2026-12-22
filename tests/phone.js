@@ -18,6 +18,15 @@
  const command=key=>call({op:'key',key});
  const opt=()=>CadreDrive.get('options',{});
  try{
+  // Matrix snapshots from the original encoder, independently decoded.
+  for(const [host,expected] of [['192.168.10.20:8901',3034453942],['10.0.2.16:45275',700593344],['172.31.254.251:19822',2702561920]]){
+   const code=qrcode(0,'M');
+   code.addData('http://'+host+'/#'+'a'.repeat(48));code.make();
+   let bits=0;
+   for(let y=0;y<code.getModuleCount();y++)for(let x=0;x<code.getModuleCount();x++)
+    bits=(31*bits+Number(code.isDark(y,x)))>>>0;
+   check(bits===expected,'pairing QR matrix')
+  }
   check(!call({op:'list'}).ok,'initially closed');
   window.prompt=()=>'x'.repeat(30)+'#'+'0'.repeat(64);window.confirm=()=>true;
   window.XMLHttpRequest=class {
