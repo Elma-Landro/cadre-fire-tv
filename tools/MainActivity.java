@@ -199,6 +199,7 @@ final class LocalClient extends WebViewClient {
     @Override public WebResourceResponse shouldInterceptRequest(WebView view, String url) {
         if(!url.startsWith(ROOT))return null;
         String p=url.substring(ROOT.length());
+        if (p.startsWith("inventory/")) return InventoryHttp.open(p);
         try {
             if(p.matches("(index[.]html|style[.]css|(?:catalog|drive|app|labels|live|online|online-list|qrcode)[.]js|art/[A-Za-z0-9._-]+)")) {
                 String mime = p.endsWith(".js") ? "application/javascript" :

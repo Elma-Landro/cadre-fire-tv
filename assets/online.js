@@ -75,7 +75,8 @@ window.CadreNet=(function(){
   const v=await text(new Blob([buf]));
   if(v.startsWith('data:application/json'))return JSON.parse(await text(fromData(v)));
   if(v.startsWith('{'))return JSON.parse(v);
-  if(safe(v))return json(safe(v),job);
+  const uri=safe(v.replace(/\{id\}|%7bid%7d/ig,x.arg));
+  if(uri)return json(uri,job);
   throw Error('Métadonnées indisponibles')
  }
  function bounded(a,mime) {
@@ -138,9 +139,12 @@ window.CadreNet=(function(){
   }
   const sources=[item.url,item.fallback];
   for(const s of sources){if(s)try{return await one(s)}catch(_){}}
-  if(!job.cancelled&&(item.rpc||safe(item.meta))){
-   const m=item.rpc?await contract(item,job):await json(safe(item.meta),job);
-   for(const s of [m.image,m.image_url,m.image_data]){if(s)try{return await one(s)}catch(_){}}
+  for(const get of [safe(item.meta)&&(()=>json(safe(item.meta),job)),item.rpc&&(()=>contract(item,job))]){
+   if(!get||job.cancelled)continue;
+   try{
+    const m=await get();
+    for(const s of [m.image,m.image_url,m.image_data]){if(s)try{return await one(s)}catch(_){}}
+   }catch(_){}
   }
   throw Error('Aucun visuel lisible')
  }
@@ -171,19 +175,101 @@ window.CadreNet=(function(){
   if(!validAsset(asset))return null;
   return byAsset.get(asset)||{id:'xcp-'+asset,asset,title:asset,chain:'Bitcoin',standard:'Counterparty',collection:'Autres actifs',galleries:[],net:true,version:'1.6',url:'https://cdn.xcp.io/img/full/'+asset}
  }
- async function tokenScan(address,status){
-  if(!/^(?:[13][1-9A-HJ-NP-Za-km-z]{25,34}|bc1[a-z0-9]{11,87})$/.test(address))throw Error('Adresse Bitcoin publique invalide.');
+ // Android performs only these two inventories through its HTTPS allowlist.
+ // The browser test build uses the same providers directly.
+ const nativeInventory=typeof location!=='undefined'&&location.origin==='https://appassets.androidplatform.net';
+ function validAddress(chain,address){
+  if(typeof address!=='string'||/\s/.test(address))return false;
+  if(chain==='btc')return /^(?:[13][1-9A-HJ-NP-Za-km-z]{25,34}|bc1[ac-hj-np-z02-9]{11,87})$/.test(address);
+  return chain==='eth'&&/^0x[0-9a-fA-F]{40}$/.test(address)&&!/^0x0{40}$/.test(address)
+ }
+ async function pageJSON(path,publicUrl){
+  const data=await request(nativeInventory?'inventory/'+path:publicUrl,4194304,25000);
+  return JSON.parse(await text(data))
+ }
+ function checkSession(active){
+  if(!active())throw Error('Actualisation interrompue.')
+ }
+ // Convert a token number without losing precision, including on older WebViews.
+ function tokenWord(number){
+  if(typeof number!=='string'||!/^\d{1,78}$/.test(number))return '';
+  const digits=Array(64).fill(0);
+  for(const n of number){
+   let carry=Number(n);
+   for(let i=63;i>=0;i--){
+    const t=digits[i]*10+carry;digits[i]=t%16;carry=Math.floor(t/16)
+   }
+   if(carry)return ''
+  }
+  return digits.map(n=>n.toString(16)).join('')
+ }
+ function holding(row){
+  const match=byToken.get(key(row));if(match)return match;
+  const arg=tokenWord(row.token);
+  if(!arg||!/^0x[0-9a-f]{40}$/.test(row.contract)||row.chain!=='Ethereum')return null;
+  return {id:'evm:'+key(row),chain:'Ethereum',title:row.title,collection:row.collection,
+   contract:row.contract,token:'#'+row.token,standard:row.standard,galleries:[],net:true,
+   version:'routescan:1',rpc:true,arg,meta:safe(row.meta)}
+ }
+ const heldETH=()=>G.get('routescan',[]).map(holding).filter(Boolean);
+ async function routeScan(address,status,active=()=>true){
+  if(!validAddress('eth',address))throw Error('Adresse Ethereum publique invalide.');
+  const prefix='https://api.routescan.io/v2/network/mainnet/evm/1/address/'+address+'/erc';
+  const rows=[],unique=new Set();
+  for(const standard of ['721','1155']){
+   let cursor='';const seen=new Set();
+   do{
+    checkSession(active);
+    if(seen.size>=60||seen.has(cursor))throw Error('Pagination Ethereum incomplète.');
+    seen.add(cursor);
+    status('ERC-'+standard+' · page '+seen.size);
+    const suffix=cursor?encodeURIComponent(cursor):'';
+    const page=await pageJSON('eth/'+address+'/'+standard+(cursor?'?next='+suffix:''),
+     prefix+standard+'-holdings?limit=100'+(cursor?'&next='+suffix:''));
+    checkSession(active);
+    if(!page||!Array.isArray(page.items)||!page.link||typeof page.link!=='object'||Array.isArray(page.link))
+     throw Error('Réponse Routescan incomplète.');
+    for(const x of page.items){
+     if(!x||String(x.chainId)!=='1'||typeof x.tokenAddress!=='string'||!/^0x[0-9a-f]{40}$/i.test(x.tokenAddress)||
+        !(typeof x.tokenId==='string'||Number.isSafeInteger(x.tokenId))||!tokenWord(String(x.tokenId)))
+      throw Error('Référence Ethereum incomplète.');
+     if(standard==='1155'&&/^0+$/.test(String(x.balance)))continue;
+     const contract=x.tokenAddress.toLowerCase(),token=String(x.tokenId).replace(/^0+(?=\d)/,'');
+     if(unique.has(contract+':'+token))continue;
+     unique.add(contract+':'+token);
+     const clean=v=>typeof v==='string'&&!v.toLowerCase().includes(address.toLowerCase())?v.trim().slice(0,160):'';
+     const collection=clean(x.collectionName)||clean(x.collectionSymbol)||'Ethereum';
+     const meta=typeof x.tokenUri==='string'&&!x.tokenUri.toLowerCase().includes(address.toLowerCase())?
+      safe(x.tokenUri.replace(/\{id\}|%7bid%7d/ig,tokenWord(token))):'';
+     rows.push({chain:'Ethereum',contract,token,standard:'ERC-'+standard,collection,title:collection+' #'+token,meta})
+    }
+    const next=page.link.nextToken;
+    if((next!=null&&typeof next!=='string')||(!next&&page.link.next)||next&&(!page.items.length||encodeURIComponent(next).length>4096))
+     throw Error('Suite de la liste Ethereum inaccessible.');
+    cursor=next||'';
+    if(cursor||standard==='721')await new Promise(resolve=>setTimeout(resolve,560))
+   }while(cursor)
+  }
+  checkSession(active);
+  if(!G.set('routescan',rows))throw Error('Stockage local insuffisant.');
+  return rows.length
+ }
+ async function tokenScan(address,status,active=()=>true){
+  if(!validAddress('btc',address))throw Error('Adresse Bitcoin publique invalide.');
   let count=0,total=-1;
   const names=new Set();
   for(let page=1;page<=60;page++){
+   checkSession(active);
    status('TokenScan · page '+page);
-   const r=await json('https://tokenscan.io/api/balances/'+address+'/'+page+'/100');
-   if(!Array.isArray(r.data)||!Number.isSafeInteger(Number(r.total))||Number(r.total)<0||r.address!==address)throw Error('Réponse TokenScan incomplète.');
+   const r=await pageJSON('btc/'+address+'/'+page,'https://tokenscan.io/api/balances/'+address+'/'+page+'/100');
+   checkSession(active);
+   if(!r||!Array.isArray(r.data)||r.total==null||r.total===''||!Number.isSafeInteger(Number(r.total))||Number(r.total)<0||r.address!==address)throw Error('Réponse TokenScan incomplète.');
    if(total!==-1&&total!==Number(r.total))throw Error('Inventaire modifié. Réessaie.');
    total=Number(r.total);
    for(const row of r.data)if(Number(row.quantity)>0&&validAsset(row.asset)&&row.asset!=='XCP')names.add(row.asset);
    count+=r.data.length;
-   if(count>=total){
+   if(count>total)throw Error('Taille de la liste Bitcoin incohérente.');
+   if(count===total){
     const assets=Array.from(names).sort((a,b)=>Number(byAsset.has(b))-Number(byAsset.has(a)));
     if(!G.set('tokens',assets))throw Error('Espace insuffisant.');
     return assets.length
@@ -219,5 +305,5 @@ window.CadreNet=(function(){
   if(!G.set('alchemy',result))throw Error('Stockage local insuffisant.');
   return rows.length
  }
- return {btc,evm,image,cancelExcept,heldBTC,heldEVM,tokenScan,alchemy,networks:Object.keys(networks)};
+ return {btc,evm,image,cancelExcept,heldBTC,heldEVM,heldETH,validAddress,tokenScan,routeScan,alchemy,networks:Object.keys(networks)};
 })();

@@ -1,4 +1,4 @@
-# Construire et vérifier Cadre Libre 1.7
+# Construire et vérifier Cadre Libre 1.8
 
 ## Compiler sous Linux
 
@@ -26,7 +26,18 @@ javac --release 8 -encoding UTF-8 -d build/lan-test tools/LanServer.java tests/L
 java -cp build/lan-test io.github.elmalandro.cadre.libre.v16.LanServerTest
 ```
 
-## Vérifier une livraison
+## Tester les requêtes d’inventaire
+
+Ce test vérifie les adresses, la pagination et les chemins HTTPS autorisés sans appeler de service extérieur.
+
+```bash
+platform="$ANDROID_HOME/platforms/android-35/android.jar"
+mkdir -p build/inventory-test
+javac --release 8 -encoding UTF-8 -cp "$platform" -d build/inventory-test tools/InventoryHttp.java tests/InventoryHttpTest.java
+java -cp "build/inventory-test:$platform" io.github.elmalandro.cadre.libre.v16.InventoryHttpTest
+```
+
+## Vérifier la livraison signée 1.7
 
 La commande suivante suppose que la version 35.0.0 des Build Tools est installée. Adapte le chemin à ta version.
 

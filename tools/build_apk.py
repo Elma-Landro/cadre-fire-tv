@@ -106,13 +106,13 @@ def manifest():
         start(tag, **kw)
         end()
     node(0x100, u32(prefix, ns))
-    start('manifest', package=APP, versionCode=8, versionName='1.7')
+    start('manifest', package=APP, versionCode=9, versionName='1.8')
     empty('uses-sdk', minSdkVersion=25, targetSdkVersion=28)
     empty('uses-permission', name='android.permission.INTERNET')
     empty('uses-feature', name='android.hardware.touchscreen', required=False)
     empty('uses-feature', name='android.software.leanback', required=False)
     # Framework Theme.Holo.NoActionBar.Fullscreen.
-    start('application', label='Cadre Libre 1.7', icon=(1, ICON), banner=(1, BANNER),
+    start('application', label='Cadre Libre 1.8', icon=(1, ICON), banner=(1, BANNER),
           theme=(1, 0x0103006d), allowBackup=False, hardwareAccelerated=True,
           usesCleartextTraffic=False)
     start('activity', name=APP + '.MainActivity', exported=True,

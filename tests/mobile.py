@@ -8,7 +8,7 @@ origin = 'http://cadre.invalid/'
 files = {origin + path: root / (path or 'index.html') for path in ('', 'phone.js', 'phone.css')}
 items = [{'id': str(i), 'title': f'Étoile {i}', 'chain': 'Ethereum'} for i in range(3000)]
 state = dict(id='0', position=1, total=len(items), period=30, paused=False)
-shows, favorites, errors = [], [], []
+shows, favorites, errors, scans = [], [], [], []
 status = 200
 
 
@@ -23,6 +23,12 @@ def serve(route):
         return route.fulfill(status=status, json={'ok': False})
     data = req.post_data_json
     op = data['op']
+    if op == 'addresses':
+        return route.fulfill(json=dict(ok=True, btc='', eth=''))
+    if op == 'scan':
+        scans.append(data)
+        state.update(scan=dict(status='done', chain=data['chain'], message='Terminé.'),revision=1)
+        return route.fulfill(json=dict(ok=True,state=state))
     if op == 'list':
         return route.fulfill(json=dict(ok=True, items=items, state=state, shows=shows, favorites=favorites))
     if op == 'show':
@@ -74,6 +80,27 @@ with sync_playwright() as pw:
     expect(find('.heroTitle')).to_have_text('Étoile 2')
     assert not state['paused']
 
+    find('[data-tab=addresses]').tap()
+    expect(find('#ethAddress')).to_be_visible()
+    expect(find('#btcAddress')).to_have_value('')
+    expect(find('#ethAddress')).to_have_value('')
+    for width in (320,390,768):
+        page.set_viewport_size(dict(width=width,height=814))
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    find('#btcAddress').fill('bad input')
+    find('#btcScan').tap()
+    expect(find('#btcMessage')).to_contain_text('Bitcoin')
+    find('#ethAddress').fill('0x'+'a'*64)
+    find('#ethScan').tap()
+    expect(find('#ethMessage')).to_contain_text('42')
+    assert not scans
+    owner = '0x'+'b'*40
+    find('#ethAddress').fill(owner)
+    find('#ethScan').tap()
+    expect(find('#ethMessage')).to_have_text('Terminé.')
+    assert scans == [dict(op='scan',chain='eth',address=owner)]
+    assert not page.evaluate('(a)=>JSON.stringify([localStorage,sessionStorage]).includes(a)',owner)
+    expect(find('#refresh')).to_be_enabled()
     status = 503
     find('#refresh').tap()
     expect(find('#retry')).to_be_visible()

@@ -3,6 +3,7 @@
 (()=>{
  const $=id=>document.getElementById(id);
  const icons={
+  addresses:'M3 6V5Q3 3 6 3H18V7 M3 6Q3 7 6 7H21V20H5Q3 20 3 18V6 M21 11H16Q12 13 16 16H21 M16 13.5h.2',
   collection:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
   exhibitions:'M2 5h20v11H2z M12 16v5 M8 21h8 M6 12l4-3 4 3 2-1 2 1',
   screen:'M2 3h20v15H2z M8 21h8 M8 7l7 3.5L8 14z',
@@ -58,7 +59,7 @@
   $('status').classList.toggle('on',ok);$('status').textContent=ok?'Connecté':'Hors ligne';
   $('offline').hidden=ok;$('problem').textContent=token?'Cadre inaccessible':'Scanne le QR code du cadre';
   $('retry').hidden=!token;$('app').hidden=!ok;$('dock').hidden=!ok;
-  if(!ok)window.scrollTo(0,0)
+  if(!ok){clearAddresses();window.scrollTo(0,0)}
  }
  async function request(body,ms=12000){
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),ms);
@@ -79,6 +80,7 @@
    if(!data.ok||!Array.isArray(data.items))throw Error(data.error);
    items=data.items;byId=new Map(items.map(x=>[x.id,x]));
    favorites=new Set(data.favorites||[]);shows=data.shows||[];ready=true;
+   sources=data.sources||{};revision=data.state.revision||0;
    connection(true);applyState(data.state,true);
    fill($('chain'),'Réseaux',items.map(x=>x.chain));
    fill($('group'),'Collections',items.map(x=>x.collection));
@@ -95,7 +97,11 @@
   const v=version;polling=true;
   try{
    const data=await request({op:'state'},8500);
-   if(v===version){if(!data.ok)throw Error();applyState(data.state)}
+   if(v===version){
+    if(!data.ok)throw Error();
+    applyState(data.state);
+    if((data.state.revision||0)!==revision)await refresh()
+   }
   }catch(_){if(v===version)connection(false)}
   finally{polling=false}
  }
@@ -118,6 +124,7 @@
   if(!s)return;
   const changed=force||JSON.stringify(s)!==JSON.stringify(state);
   state=s;if(!changed)return;
+  updateAddresses();
   drawNow();
   document.querySelectorAll('.piece').forEach(b=>b.classList.toggle('current',!selecting&&b.dataset.id===String(state.id)))
  }
@@ -190,7 +197,7 @@
  }
  function drawNow(){
   const now=$('now'),large=$('screen');
-  clean(now);clean(large);now.hidden=tab==='screen'||!!showDraft;
+  clean(now);clean(large);now.hidden=tab==='screen'||tab==='addresses'||!!showDraft;
   const x=byId.get(state.id)||{id:state.id,title:state.title||'Aucune œuvre'};
   const mode=state.busy?'Chargement…':state.paused?'En pause':'À l’écran';
   const position=state.total&&state.position?state.position+' / '+state.total:'';
@@ -222,7 +229,7 @@
    (!q||fold([x.title,x.artist,x.collection,x.chain,x.token,x.year].join(' ')).includes(q)));
   shown=0;clean($('grid'));$('count').textContent=page.length.toLocaleString('fr-FR')+(page.length===1?' œuvre':' œuvres');
   $('galleryTitle').textContent=selecting?'Sélection':onlyFav?'Favoris':'Collection';
-  $('help').textContent=!items.length?'Relie une source depuis le menu de la TV, puis actualise ici.':!page.length?'Aucune œuvre pour cette sélection.':selecting?'Touche les œuvres pour les ajouter à ton exposition.':'';
+  $('help').textContent=!items.length?'Ouvre Adresses pour ajouter tes œuvres, ou relie Drive depuis la TV.':!page.length?'Aucune œuvre pour cette sélection.':selecting?'Touche les œuvres pour les ajouter à ton exposition.':'';
   $('favorites').setAttribute('aria-pressed',String(onlyFav));
   more()
  }
@@ -311,14 +318,91 @@
   },null,'primary wide');
   root.append(save,btn('Annuler',()=>{showDraft=null;goto('exhibitions')},null,'wide'))
  }
+ // Fetch the optional private presets only when the paired user opens this tab.
+ // User edits stay in the document and are never saved in browser storage.
+ let addressesLoaded=false,gettingAddresses=false,sources={},revision=0;
+ const chains=['btc','eth'];
+ function addressMessage(chain,message,failed=false){
+  const node=$(chain+'Message');
+  node.classList.toggle('danger',failed);node.textContent=message
+ }
+ function clearAddresses(){
+  for(const chain of chains){const input=$(chain+'Address');input.value='';delete input.dataset.edited;delete input.dataset.changed}
+  addressesLoaded=false
+ }
+ async function presets(){
+  if(addressesLoaded||gettingAddresses||!connected||!token)return;
+  gettingAddresses=true;
+  const session=token;
+  try{
+   const data=await request({op:'addresses'});
+   if(!connected||token!==session||!data.ok)return;
+   for(const chain of chains){
+    const input=$(chain+'Address');
+    if(!input.value&&!input.dataset.edited&&typeof data[chain]==='string')input.value=data[chain]
+   }
+   addressesLoaded=true
+  }catch(_){if(connected)toast('Rouvre cet onglet pour réessayer.')}
+  finally{gettingAddresses=false}
+ }
+ function validAddress(chain,address){
+  if(chain==='btc')return /^(?:[13][1-9A-HJ-NP-Za-km-z]{25,34}|bc1[ac-hj-np-z02-9]{11,87})$/.test(address);
+  return /^0x[0-9a-fA-F]{40}$/.test(address)&&!/^0x0{40}$/.test(address)
+ }
+ function updateAddresses(){
+  if(tab!=='addresses')return;
+  const job=state.scan||{},running=job.status==='running';
+  const n=v=>v.toLocaleString('fr-FR');
+  $('totalPlay').disabled=!items.length;
+  $('totalPlay').textContent=items.length?'Tout afficher · '+n(items.length):'Aucune œuvre';
+  for(const [id,title] of [['local','Sur la clé'],['bitcoin','Bitcoin'],['evm','Ethereum et +']]){
+   const b=$(id+'Play');b.hidden=!sources[id];
+   const value=n(sources[id]||0);
+   if(b.dataset.count!==value){
+    b.dataset.count=value;b.textContent='';
+    b.append(el('strong','',value),el('span','',title))
+   }
+  }
+  for(const chain of chains){
+   const b=$(chain+'Scan'),input=$(chain+'Address'),play=$(chain+'Play');
+   b.disabled=running;input.readOnly=running;
+   b.textContent=running&&job.chain===chain?'En cours…':'Actualiser';
+   play.hidden=!sources[chain];play.textContent='Afficher · '+n(sources[chain]||0);
+   if(!input.dataset.changed||running)
+    addressMessage(chain,job.chain===chain?job.message:'',job.chain===chain&&job.status==='error')
+  }
+ }
+ async function scan(chain){
+  const input=$(chain+'Address'),address=input.value.trim();
+  if(!validAddress(chain,address)){
+   input.dataset.changed='1';
+   addressMessage(chain,chain==='eth'?'Colle une adresse publique 0x de 42 caractères.':'Colle une adresse Bitcoin publique commençant par 1, 3 ou bc1.',true);
+   input.focus();return
+  }
+  delete input.dataset.changed;
+  if(await command({op:'scan',chain,address})){
+   updateAddresses();
+   if(revision!==(state.revision||0))await refresh()
+  }
+ }
+ for(const chain of chains){
+  const input=$(chain+'Address');
+  input.oninput=()=>{input.dataset.edited=input.dataset.changed='1';addressMessage(chain,'')};
+  $(chain+'Scan').onclick=()=>scan(chain)
+ }
+ for(const name of ['local','bitcoin','evm','btc','eth']){
+  $(name+'Play').onclick=async()=>{if(await command({op:'source',source:name}))goto('screen')}
+ }
+ $('totalPlay').onclick=async()=>{if(await key('all'))goto('screen')};
  function render(){
-  for(const t of ['collection','exhibitions','screen'])$(t).hidden=tab!==t;
+  for(const t of ['collection','exhibitions','addresses','screen'])$(t).hidden=tab!==t;
   for(const b of nav.children)if(b.dataset.tab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');
   nav.hidden=selecting;$('done').hidden=!selecting;
   drawNow();
   if(tab==='collection'){
    const n=shown;filters();while(shown<n&&shown<page.length)more()
   }else clean($('grid'));
+  if(tab==='addresses'){updateAddresses();presets()}
   if(tab==='exhibitions')drawShows();else clean($('exhibitions'))
  }
  function goto(t,keep=false){

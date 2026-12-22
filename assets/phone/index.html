@@ -42,6 +42,35 @@
         <button id="more" class="wide" hidden>Voir la suite</button>
       </section>
       <section id="exhibitions" hidden></section>
+      <section id="addresses" hidden>
+        <div class="heading"><h1>Adresses</h1></div>
+        <p class="lead">Seules tes <strong>adresses publiques</strong> sont nécessaires. Ne colle jamais de clé privée.</p>
+        <button id="totalPlay" class="primary wide">Tout afficher</button>
+        <div id="addressSources">
+          <button id="localPlay" hidden></button>
+          <button id="bitcoinPlay" hidden></button>
+          <button id="evmPlay" hidden></button>
+        </div>
+        <div class="account">
+          <label for="btcAddress">Bitcoin <small>Counterparty · TokenScan</small></label>
+          <textarea id="btcAddress" rows="2" placeholder="1…, 3… ou bc1…" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off" aria-describedby="btcMessage caution" dir="ltr"></textarea>
+          <div class="buttons">
+            <button id="btcScan" aria-label="Actualiser Bitcoin">Actualiser</button>
+            <button id="btcPlay" class="showAssets" hidden></button>
+          </div>
+          <p class="result" id="btcMessage" role="status"></p>
+        </div>
+        <div class="account">
+          <label for="ethAddress">Ethereum <small>ERC-721 et 1155 · Routescan</small></label>
+          <textarea id="ethAddress" rows="2" placeholder="0x…" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off" aria-describedby="ethMessage caution" dir="ltr"></textarea>
+          <div class="buttons">
+            <button id="ethScan" aria-label="Actualiser Ethereum">Actualiser</button>
+            <button id="ethPlay" class="showAssets" hidden></button>
+          </div>
+          <p class="result" id="ethMessage" role="status"></p>
+        </div>
+        <p id="caution" class="privacy">Sur un Wi-Fi privé uniquement. L’adresse est transmise au service indiqué quand tu touches « Actualiser ». La liste précédente est remplacée après lecture complète.</p>
+      </section>
       <section id="screen" hidden></section>
     </div>
   </main>
@@ -50,6 +79,7 @@
     <nav aria-label="Navigation">
       <button data-tab="collection">Collection</button>
       <button data-tab="exhibitions">Expositions</button>
+      <button data-tab="addresses">Adresses</button>
       <button data-tab="screen">Écran</button>
     </nav>
     <button id="done" class="primary wide" hidden></button>

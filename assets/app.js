@@ -97,6 +97,7 @@
   pair.hidden=false;qrTimer=setTimeout(hidePair,90000)
  }
  window.cadrePair=function(url){
+  report=null;
   hidePair();aliases.clear();cards.clear();jobs.clear();sequence=0;
   pairUrl=typeof url==='string'?url:'';
   if(pairUrl)showPair();
@@ -126,7 +127,7 @@
  };
  function inventoryMap(){
   const m=new Map();
-  for(const x of local.concat(remote,N.btc,N.evm,N.heldBTC(),N.heldEVM()))
+  for(const x of local.concat(remote,N.btc,N.evm,N.heldBTC(),N.heldEVM(),N.heldETH()))
    if(!m.has(x.id))m.set(x.id,x);
   return m
  }
@@ -174,11 +175,52 @@
   if(!id||opts.hidden.includes(id))return null;
   return inventoryMap().get(id)
  }
+ // The LAN request returns immediately. The next state poll reports progress,
+ // even when a wallet takes longer to enumerate than the HTTP timeout.
+ let report=null,revision=0;
+ function visibleCount(rows){
+  const skip=new Set(opts.hidden);
+  return new Set(rows.filter(x=>!skip.has(x.id)).map(x=>x.id)).size
+ }
+ function sourceCounts(){
+  return {local:visibleCount(local),btc:visibleCount(N.heldBTC()),eth:visibleCount(N.heldETH()),
+   bitcoin:visibleCount(N.btc),evm:visibleCount(N.evm)}
+ }
+ function startScan(chain,address){
+  if(indexing||pending)return error('Une actualisation est déjà en cours.');
+  if(!N.validAddress(chain,address))return error('Adresse publique invalide.');
+  const session=pairUrl,active=()=>!!session&&pairUrl===session&&!stopped;
+  const name=chain==='btc'?'TokenScan':'Routescan';
+  const status=message=>{
+   if(!active())return;
+   indexingText=message;report={chain,status:'running',message};
+   if(open())$('status').textContent=message
+  };
+  indexing=true;status('Lecture en cours…');
+  const read=chain==='btc'?N.tokenScan:N.routeScan;
+  read(address,status,active).then(count=>{
+   if(!active())return;
+   revision++;
+   const message=count?count+' référence'+(count===1?'':'s')+' reçue'+(count===1?'':'s')+'.':'Aucune référence compatible.';
+   report={chain,status:'done',message};
+   const target=chain==='btc'?'walletbtc':'walleteth';
+   if(opts.source===target||opts.source==='phone'||opts.source==='show'||opts.source==='plus'){
+    const id=current&&current.id;rebuild(id);
+    if(!now()||now().id!==id)display();else{layout();tick()}
+   }
+   toastText(name+' · '+message,4000)
+  }).catch(()=>{
+   if(active())report={chain,status:'error',message:name+' n’a pas pu terminer. Ancien inventaire conservé. Réessaie plus tard.'}
+  }).finally(()=>{
+   indexing=false;indexingText='';if(open())draw()
+  });
+  return {ok:true,state:phoneState()}
+ }
  function phoneState(){
   const x=current&&!opts.hidden.includes(current.id)?current:null;
   return {id:x?alias(x.id):'',title:x?x.title:'',position:list.length?at+1:0,total:list.length,
    paused:!!opts.paused,busy:busy||!!retryAt,period:opts.period,rotation:opts.rotation,
-   turn:x?turnOf(x.id):0,sound:!!opts.videoSound,source:opts.source}
+   turn:x?turnOf(x.id):0,sound:!!opts.videoSound,source:opts.source,scan:report,revision}
  }
  function phoneList(){
   const m=inventoryMap();
@@ -190,7 +232,7 @@
    year:text(x.year),token:text(x.token),collection:text(x.collection),
    thumb:!!(x.remote||x.net||x.poster||x.src&&!/\.(webm|mp4)$/i.test(x.src))
   }));
-  return {ok:true,items,favorites:visible(opts.favorites),state:phoneState(),
+  return {ok:true,items,favorites:visible(opts.favorites),state:phoneState(),sources:sourceCounts(),
    shows:shows.map(s=>({id:s.id,name:s.name,seconds:s.seconds,ids:visible(s.ids)}))}
  }
  // Only bundled media or previously cached images are decoded, never a new network request.
@@ -230,6 +272,23 @@
   if(!pairUrl||stopped||!req||typeof req!=='object')return error('Session terminée.');
   const op=req.op;
   if(op==='state')return {ok:true,state:phoneState()};
+  if(op==='addresses'){
+   const presets=window.CadrePreset||{};
+   return {ok:true,btc:N.validAddress('btc',presets.btc)?presets.btc:'',
+    eth:N.validAddress('eth',presets.eth)?presets.eth:''}
+  }
+  if(op==='scan'){
+   if(!['btc','eth'].includes(req.chain)||typeof req.address!=='string'||req.address.length>100)
+    return error('Adresse publique invalide.');
+   return startScan(req.chain,req.address.trim())
+  }
+  if(op==='source'){
+   const ids={local:'local',btc:'walletbtc',eth:'walleteth',bitcoin:'btconline',evm:'evmonline'};
+   if(typeof req.source!=='string'||!Object.prototype.hasOwnProperty.call(ids,req.source)||!sourceCounts()[req.source])
+    return error('Cette sélection est vide.');
+   opts.paused=false;opts.random=false;source(ids[req.source]);
+   return {ok:true,state:phoneState()}
+  }
   if(op==='list'){if(!pair.hidden)hidePair();return phoneList()}
   if(op==='thumb'){
    const x=pickKnown(req.id);
@@ -306,7 +365,8 @@
  function rebuild(target){
   if(!local.length&&opts.source==='local')opts.source='all';
   if(opts.source==='drive'&&!remote.length)opts.source='all';
-  const pool=['phone','show'].includes(opts.source)?collectionPool():opts.source==='walletbtc'?N.heldBTC():opts.source==='walletevm'?N.heldEVM():
+  const pool=['phone','show'].includes(opts.source)?collectionPool():opts.source==='btconline'?N.btc:opts.source==='evmonline'?N.evm:
+   opts.source==='walleteth'?N.heldETH():opts.source==='walletbtc'?N.heldBTC():opts.source==='walletevm'?N.heldEVM():
    opts.source==='direct'?N.btc.concat(N.evm):opts.source==='local'?local:opts.source==='drive'?remote:local.concat(remote);
   const all=Array.from(new Map(pool.map(x=>[x.id,x])).values()).map(rendering);
   const skip=new Set(opts.hidden);
@@ -570,8 +630,8 @@
  }
  async function forget(){
   if(indexing||pending)return toastText('Attends la fin de la mise à jour.');
-  if(!window.confirm('Retirer les inventaires TokenScan et Alchemy de la TV et vider le cache ?'))return;
-  G.set('tokens',null);G.set('alchemy',null);pruneShows();source('all');await G.clear();toastText('Inventaires et cache effacés')
+  if(!window.confirm('Retirer les inventaires TokenScan, Routescan et Alchemy de la TV et vider le cache ?'))return;
+  G.set('tokens',null);G.set('alchemy',null);G.set('routescan',null);revision++;report=null;pruneShows();source('all');await G.clear();toastText('Inventaires et cache effacés')
  }
  async function sync(link,quiet){
   if(pending)return;
@@ -614,13 +674,14 @@
    action('Retour','‹',back);return
   }
   if(section==='sources'){
-   const heldB=N.heldBTC().length,heldE=N.heldEVM().length;
+   const heldB=N.heldBTC().length,heldE=N.heldEVM().length,heldR=N.heldETH().length;
    if(N.btc.length+N.evm.length)action('Catalogue en ligne',String(N.btc.length+N.evm.length),()=>source('direct'));
    action('Actualiser via TokenScan','›',()=>inventory(''),'Mes adresses publiques');
    if(heldB)action('Mes cartes Bitcoin',String(heldB),()=>source('walletbtc'));
    action('Actualiser via Alchemy','›',()=>G.linked()?submenu('alchemy'):toastText('Relie le script Google 1.6 configuré pour Alchemy.',5000));
    if(heldE)action('Mes NFT sur Alchemy',String(heldE),()=>source('walletevm'));
-   if(heldB||heldE)action('Oublier les inventaires','›',forget);
+   if(heldR)action('Mes NFT Ethereum',String(heldR),()=>source('walleteth'));
+   if(heldB||heldE||heldR)action('Oublier les inventaires','›',forget);
 
    if(local.length)action('Tout réunir','Sélection et Drive',()=>source('all'),'Sources');
    if(local.length)action('Sélection embarquée',String(local.length),()=>source('local'));
@@ -666,7 +727,7 @@
   if(!local.length&&!G.linked())action('Relier mon Drive','›',connect,'Premier démarrage');
   action('Exposition',((opts.source==='show'&&opts.filter==='all'&&(shows.find(v=>v.id===opts.showId)||{}).name)||mainFilter)+'  ›',()=>submenu('filter'),'Collection');
   action('Parcourir',list.length?(at+1)+' / '+list.length+'  ›':'Aucune',()=>{if(list.length){submenu('browse');focus=at;draw()}else submenu('filter')});
-  action('Source',({all:local.length?(G.linked()?'Tout réunir':'Embarquée'):(G.linked()?'Google Drive':'Aucune'),local:local.length?'Embarquée':'Aucune',drive:'Google Drive',phone:'Collection',show:'Exposition',direct:'En ligne',walletbtc:'Bitcoin',walletevm:'NFT'})[opts.source]+'  ›',()=>submenu('sources'));
+  action('Source',({all:local.length?(G.linked()?'Tout réunir':'Embarquée'):(G.linked()?'Google Drive':'Aucune'),local:local.length?'Embarquée':'Aucune',drive:'Google Drive',phone:'Collection',show:'Exposition',direct:'En ligne',btconline:'Bitcoin en ligne',evmonline:'Ethereum et réseaux',walleteth:'Ethereum',walletbtc:'Bitcoin',walletevm:'NFT'})[opts.source]+'  ›',()=>submenu('sources'));
   action('Favori',current&&opts.favorites.includes(current.id)?'♥  Oui':'♡  Non',favorite);
   action('Masquer cette œuvre',current?'OK':'—',conceal);
   action('Téléphone',pairUrl?'Connecté  ›':'QR code  ›',()=>submenu('phone'));
